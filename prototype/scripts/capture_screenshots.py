@@ -373,12 +373,20 @@ def build_hdr_and_hue_state(csv_path: Path) -> OrchestratorState:
         is_packaged_msix=True,
         csv_path=csv_path,
     )
+    hdr_bri_pct = nits_to_backlight_pct(
+        55.0,
+        max_nits=600.0,
+        gamma=2.0,
+        cct_k=2850,
+        panel_type="qd_oled",
+        compensate_lut=True,
+    )
     state.update_snapshot(
         phase="EVENING",
         transition_label="sunset_ramp",
         compliance_status="HDR AUTO-PAUSED",
         target_screen_nits=55.0,
-        monitor_brightness_pct=42,
+        monitor_brightness_pct=hdr_bri_pct,
         monitor_cct_k=2850,
         cct_k=2850,
         bulb_power=True,

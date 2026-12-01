@@ -6,12 +6,13 @@
 
 *Zero cloud · Zero telemetry · Zero admin privileges · Pure Python standard library*
 
-[![Version](https://img.shields.io/badge/release-v1.0.0-1c1917?style=flat-square)](https://github.com/cagriaksoy191-oss/circadian-desk/releases)
+[![Version](https://img.shields.io/badge/release-v1.0.1-1c1917?style=flat-square)](https://github.com/cagriaksoy191-oss/circadian-desk/releases)
+[![Microsoft Store](https://img.shields.io/badge/Microsoft%20Store-9NM27LBC38HN-0078D4?style=flat-square)](https://apps.microsoft.com/detail/9NM27LBC38HN)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0f766e?style=flat-square)](#quick-start)
 [![License](https://img.shields.io/badge/license-MIT-d97706?style=flat-square)](LICENSE)
 [![Network](https://img.shields.io/badge/outbound%20network-0%20requests-15803d?style=flat-square)](#permissions-win32-apis--network-declaration)
 
-[Live Simulator & Website](https://cagriaksoy191-oss.github.io/circadian-desk/) &middot; [Quick Start](#quick-start) &middot; [Features](#what-makes-circadian-desk-different) &middot; [Permissions & Privacy](#permissions-win32-apis--network-declaration) &middot; [Smart Bulbs & Reports](#optional-local-smart-bulbs--7-day-reports) &middot; [Roadmap](ROADMAP.md)
+[Microsoft Store (Live)](https://apps.microsoft.com/detail/9NM27LBC38HN) &middot; [Live Simulator & Website](https://cagriaksoy191-oss.github.io/circadian-desk/) &middot; [Quick Start](#quick-start) &middot; [Features](#what-makes-circadian-desk-different) &middot; [Permissions & Privacy](#permissions-win32-apis--network-declaration) &middot; [Smart Bulbs & Reports](#optional-local-smart-bulbs--7-day-reports) &middot; [Roadmap](ROADMAP.md)
 
 </div>
 
@@ -42,32 +43,34 @@ Unlike legacy blue-light filters, it requires **no Registry edits, no reboot, no
 
 ## Quick Start
 
-### Option 1 — Portable Windows App (Zero Python Required)
-1. Download **`CircadianDesk-v1.0.0-win64-portable.zip`** from [GitHub Releases](https://github.com/cagriaksoy191-oss/circadian-desk/releases/latest).
+### Option 1 — Microsoft Store (`$0` MSIX · Recommended, Zero SmartScreen)
+**Circadian Desk is officially certified and live on the Microsoft Store** (automatically signed by Microsoft — zero Windows Defender SmartScreen or Smart App Control prompts, native Windows Startup Apps integration, and clean `%LOCALAPPDATA%\CircadianDesk\` uninstall):
+- **Direct Store Page:** [Get Circadian Desk on Microsoft Store (`9NM27LBC38HN`)](https://apps.microsoft.com/detail/9NM27LBC38HN)
+- **One-Command WinGet Install:**
+  ```powershell
+  winget install 9NM27LBC38HN --source msstore
+  ```
+*(MSIX build & Partner Center certification guide: [`prototype/packaging/msix/README_MSIX.md`](prototype/packaging/msix/README_MSIX.md).)*
+
+### Option 2 — Portable Windows App (Zero Python Required · GitHub Releases)
+1. Download **`CircadianDesk-v1.0.1-win64-portable.zip`** from [GitHub Releases](https://github.com/cagriaksoy191-oss/circadian-desk/releases/latest).
 2. *(Optional, recommended)* Verify integrity against `SHA256SUMS.txt` or GitHub SLSA build provenance:
    ```powershell
-   Get-FileHash .\CircadianDesk-v1.0.0-win64-portable.zip -Algorithm SHA256
-   gh attestation verify .\CircadianDesk-v1.0.0-win64-portable.zip -R cagriaksoy191-oss/circadian-desk
+   Get-FileHash .\CircadianDesk-v1.0.1-win64-portable.zip -Algorithm SHA256
+   gh attestation verify .\CircadianDesk-v1.0.1-win64-portable.zip -R cagriaksoy191-oss/circadian-desk
    ```
 3. Extract the **`CircadianDesk\`** folder anywhere on your PC (keep `_internal\` alongside `CircadianDesk.exe`).
 4. Double-click **`CircadianDesk.exe`**:
    - The local offline Control Panel opens automatically at `http://127.0.0.1:8765`, and a System Tray icon appears in your taskbar.
    - Your display is **not touched** until you confirm your wake/sleep schedule and click **Save Schedule & Activate Circadian Desk**.
 
-> **SmartScreen Note:** Portable GitHub builds are compiled transparently via public GitHub Actions (official PSF-signed CPython, `--onedir --noupx`) and are currently unsigned while [SignPath Foundation](CODE_SIGNING_POLICY.md) OSS signing and **Microsoft Store (`$0` MSIX)** certification are pending. On first launch, Windows Defender SmartScreen may display *"Unknown publisher"* — click **More info → Run anyway**, verify `SHA256SUMS.txt`, or inspect/run directly from Python source below.
+> **SmartScreen Note:** Portable GitHub builds are compiled transparently via public GitHub Actions (official PSF-signed CPython, `--onedir --noupx`) and remain unsigned while [SignPath Foundation](CODE_SIGNING_POLICY.md) OSS signing is pending. On first launch of the Portable ZIP, Windows Defender SmartScreen may display *"Unknown publisher"* — click **More info → Run anyway**, verify `SHA256SUMS.txt`, or install the Microsoft-signed **Microsoft Store (`9NM27LBC38HN`)** release in Option 1 above for zero SmartScreen prompts.
 
-### Option 2 — Scoop Package Manager (Available Now)
+### Option 3 — Scoop Package Manager (Available Now)
 ```powershell
 scoop bucket add circadiandesk https://github.com/cagriaksoy191-oss/scoop-circadiandesk
 scoop install circadiandesk
 ```
-
-### Option 3 — Microsoft Store (`$0` MSIX · Zero SmartScreen) *(Certification Pending)*
-Once Microsoft Store certification publishes, Circadian Desk will be Microsoft-signed with zero SmartScreen/Smart App Control prompts, native Windows Startup Apps integration, and one-command WinGet install:
-```powershell
-winget install <StoreProductID> --source msstore
-```
-*(MSIX build & Partner Center certification guide: [`prototype/packaging/msix/README_MSIX.md`](prototype/packaging/msix/README_MSIX.md).)*
 
 ### Option 4 — Run Directly from Source (Python 3.10+, Zero Runtime `pip` Dependencies)
 Circadian Desk's entire desktop runtime uses **only the Python standard library** — no `pip install` needed to run:

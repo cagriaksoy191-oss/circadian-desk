@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spectral-light-orchestrator"
-version = "1.0.0"
+version = "1.0.1"
 description = "Eye-level multi-spectral circadian light orchestrator (Pure Track A v6.2)"
 readme = "README.md"
 license = "MIT"

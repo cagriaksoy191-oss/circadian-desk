@@ -1,4 +1,4 @@
-# Circadian Desk v1.0.0 — Local-First Windows Display & Smart-Light Orchestrator
+# Circadian Desk v1.0.1 — Local-First Windows Display & Smart-Light Orchestrator
 
 **Circadian Desk** is a zero-cloud, zero-admin, pure-Python-stdlib Windows desktop utility (MIT License) that synchronizes your laptop/monitor brightness and color temperature — plus optional local LAN smart bulbs (Philips Hue, WiZ, Home Assistant MQTT) and an optional USB-C eye-level spectral sensor (`V1A`) — along a smooth, MIRED-continuous Brown et al. (2022) circadian curve.
 
@@ -23,19 +23,19 @@ Full legal & security policies: [`PRIVACY.md`](../PRIVACY.md) · [`CODE_SIGNING_
 
 ## Installation (3-Tier `$0` Distribution)
 
-### 1. Recommended (Zero SmartScreen): Microsoft Store MSIX (`$0`)
-Install from the **Microsoft Store** (automatically signed by Microsoft, zero SmartScreen or Smart App Control prompts, native Windows Startup Apps integration, clean `%LOCALAPPDATA%\CircadianDesk\` uninstall):
+### 1. Recommended (Zero SmartScreen): Microsoft Store MSIX (`$0` · Live)
+Install directly from the **[Microsoft Store (`9NM27LBC38HN`)](https://apps.microsoft.com/detail/9NM27LBC38HN)** (Microsoft-signed, zero SmartScreen or Smart App Control prompts, native Windows Startup Apps integration, clean `%LOCALAPPDATA%\CircadianDesk\` uninstall):
 ```powershell
-winget install <StoreProductID> --source msstore
+winget install 9NM27LBC38HN --source msstore
 ```
 *(Build & Partner Center certification instructions: [`packaging/msix/README_MSIX.md`](packaging/msix/README_MSIX.md).)*
 
 ### 2. Portable GitHub Release (`--onedir --noupx`) & Package Managers
 Every official portable release is compiled reproducibly on public GitHub Actions (`windows-latest`, official PSF x64 CPython) with `SHA256SUMS.txt` and SLSA build provenance:
-- **Portable ZIP:** Download `CircadianDesk-v1.0.0-win64-portable.zip` from [GitHub Releases](https://github.com/cagriaksoy191-oss/circadian-desk/releases/latest), verify its checksum against `SHA256SUMS.txt` (or run `gh attestation verify CircadianDesk-v1.0.0-win64-portable.zip -R cagriaksoy191-oss/circadian-desk`), extract `CircadianDesk\`, and launch `CircadianDesk.exe`.
-- **WinGet (Portable):** `winget install CircadianDesk.CircadianDesk` *(Schema `1.28.0`)*
+- **Portable ZIP:** Download `CircadianDesk-v1.0.1-win64-portable.zip` from [GitHub Releases](https://github.com/cagriaksoy191-oss/circadian-desk/releases/latest), verify its checksum against `SHA256SUMS.txt` (or run `gh attestation verify CircadianDesk-v1.0.1-win64-portable.zip -R cagriaksoy191-oss/circadian-desk`), extract `CircadianDesk\`, and launch `CircadianDesk.exe`.
+- **WinGet (Portable):** `winget install CircadianDesk.CircadianDesk` *(Schema `1.10.0`)*
 - **Custom Scoop Bucket:** `scoop bucket add circadiandesk https://github.com/cagriaksoy191-oss/scoop-circadiandesk && scoop install circadiandesk`
-- **SmartScreen Note:** Portable GitHub builds are currently unsigned while SignPath Foundation OSS signing approval is pending; Windows Defender SmartScreen may show *"Unknown publisher"* on first launch (click *More info → Run anyway*, verify `SHA256SUMS.txt`, or use the Microsoft-signed Store MSIX above).
+- **SmartScreen Note:** Portable GitHub builds are currently unsigned while SignPath Foundation OSS signing approval is pending; Windows Defender SmartScreen may show *"Unknown publisher"* on first launch (click *More info → Run anyway*, verify `SHA256SUMS.txt`, or install the Microsoft-signed **Microsoft Store (`9NM27LBC38HN`)** build above).
 
 ### 3. Run Directly from Source (Python 3.10+, Zero Runtime Pip Dependencies)
 ```powershell
@@ -52,7 +52,7 @@ python -m orchestrator.daemon --version
 
 ---
 
-## Key Capabilities (v1.0.0)
+## Key Capabilities (v1.0.1)
 - **Mandatory First-Run Setup Gate:** Holds your screen untouched (`AWAITING_SETUP`) until you confirm your wake & sleep schedule (Every Day, Weekdays/Weekends, or wake-anchored 7-Day schedule), followed by an 8-second gentle evening ramp.
 - **Physically Calibrated Photobiology:** MIRED-space transitions, 1D-LUT luminance retention (`Y_lut`) compensation (no double-dimming), panel spectrum profiles (`W-LED IPS`, `DCI-P3 IPS`, `WOLED`, `QD-OLED` with `>=42 nit` OLED anti-PWM floor), EDID physical solid-angle ($\Omega_{\text{proj}}$) corneal `m-EDI` estimate, and bounded Windows Dark Mode `APL_eff`.
 - **Windows 11 Reliability:** `GET_ADVANCED_COLOR_INFO_2 (type=15)` **HDR Auto-Pause**, Modern Standby (`S0ix`) wake re-sync (`WS_POPUP` + `GUID_CONSOLE_DISPLAY_STATE` + `PowerRegisterSuspendResumeNotification`), neutral `6500K` `MagUninitialize()` for native VRR/MPO gaming, DDC/CI EEPROM debounce, global hotkeys (`Ctrl+Alt+P` Pause 2h, `Ctrl+Alt+M` Movie Mode 2.5h @ `3400K`), and live hover tooltip.

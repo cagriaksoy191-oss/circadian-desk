@@ -1,11 +1,11 @@
-"""Reproducible Zero-Python Windows Release & MSIX Builder for Circadian Desk v1.0.0.
+"""Reproducible Zero-Python Windows Release & MSIX Builder for Circadian Desk v1.0.1.
 
 Supports dual packaging (Guardrails G4 & G5):
 - `--mode onedir` (default): Zero-AV `--noupx` PyInstaller directory bundle wrapped cleanly inside
   a top-level `CircadianDesk/` folder in the Portable ZIP (compatible with WinGet schema 1.28.0
   `NestedInstallerFiles`) AND staged directly for Microsoft Store MSIX (`--msix-stage`).
 - `--mode onefile`: Optional single-file `--noupx` executable with embedded `asInvoker` +
-  `PerMonitorV2` Win32 manifest and `1.0.0.0` PE version info.
+  `PerMonitorV2` Win32 manifest and `1.0.1.0` PE version info.
 - Pure-stdlib transparent Braun PNG generator (zero Pillow!) emitting the complete Microsoft Store
   MSIX icon & unplated taskbar asset matrix (every PNG < 204,800 bytes) + `SHA256SUMS.txt`.
 
@@ -31,9 +31,9 @@ import zipfile
 
 APP_NAME = "CircadianDesk"
 APP_DISPLAY_NAME = "Circadian Desk"
-APP_VERSION = "1.0.0"
-APP_VERSION_QUAD = "1.0.0.0"
-APP_VERSION_TUPLE = (1, 0, 0, 0)
+APP_VERSION = "1.0.1"
+APP_VERSION_QUAD = "1.0.1.0"
+APP_VERSION_TUPLE = (1, 0, 1, 0)
 PROTO_DIR = Path(__file__).resolve().parent
 ICON_REL = Path("assets") / "circadian_desk.ico"
 ENTRYPOINT_REL = Path("desktop_entry.py")
@@ -192,7 +192,7 @@ def generate_msix_assets(assets_dir: Path) -> list[Path]:
 
 
 def write_win32_build_metadata(meta_dir: Path | None = None) -> tuple[Path, Path]:
-    """Write Win32 `asInvoker`+`PerMonitorV2` manifest and PE `1.0.0.0` version-info file."""
+    """Write Win32 `asInvoker`+`PerMonitorV2` manifest and PE `APP_VERSION_QUAD` (`1.0.1.0`) version-info file."""
     target_dir = meta_dir if meta_dir is not None else BUILD_META_DIR
     target_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = target_dir / f"{APP_NAME}.exe.manifest"

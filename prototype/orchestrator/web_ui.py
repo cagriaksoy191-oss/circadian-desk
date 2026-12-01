@@ -32,7 +32,7 @@ VALID_PANEL_TYPES: tuple[str, ...] = ("auto", "wled_ips", "p3_ips", "woled", "qd
 ALLOWED_SETTINGS_TARGETS: frozenset[str] = frozenset(
     {"nightlight", "colorfilter", "display", "startupapps"}
 )
-DEFAULT_APP_VERSION = "1.0.0"
+DEFAULT_APP_VERSION = "1.0.1"
 
 
 def _utc_now_iso() -> str:
@@ -1708,6 +1708,22 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
   .nits-btn:hover { background: var(--well); }
   .nits-btn.active { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
   .panel-pills { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+  .pill-micro {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    user-select: none;
+  }
+  .pill-sep {
+    display: inline-block;
+    width: 1px;
+    height: 16px;
+    background: var(--border-strong);
+    margin: 0 2px;
+    flex-shrink: 0;
+  }
   .panel-btn {
     border: 1px solid var(--border-strong);
     background: var(--card);
@@ -1754,6 +1770,64 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
     cursor: pointer;
     margin: 2px 0;
   }
+  #manualCctSlider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #FF8A1F 0%, #FFA74B 11.6%, #FFBE76 23.3%, #FFD09B 34.9%, #FFE6C8 53.5%, #F6F8FC 76.7%, #B9DAFF 100%);
+    border: 1px solid rgba(22, 21, 19, 0.14);
+    outline: none;
+    margin: 1px 0;
+    --cct-thumb-color: #FFE6C8;
+  }
+  #manualCctSlider::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #FF8A1F 0%, #FFA74B 11.6%, #FFBE76 23.3%, #FFD09B 34.9%, #FFE6C8 53.5%, #F6F8FC 76.7%, #B9DAFF 100%);
+  }
+  #manualCctSlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--cct-thumb-color, #FFE6C8);
+    border: 2px solid var(--ink);
+    box-shadow: 0 1px 3px rgba(22, 21, 19, 0.28);
+    cursor: pointer;
+  }
+  #manualCctSlider::-moz-range-track {
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #FF8A1F 0%, #FFA74B 11.6%, #FFBE76 23.3%, #FFD09B 34.9%, #FFE6C8 53.5%, #F6F8FC 76.7%, #B9DAFF 100%);
+    border: 1px solid rgba(22, 21, 19, 0.14);
+  }
+  #manualCctSlider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--cct-thumb-color, #FFE6C8);
+    border: 2px solid var(--ink);
+    box-shadow: 0 1px 3px rgba(22, 21, 19, 0.28);
+    cursor: pointer;
+  }
+  .msix-startup-btn {
+    display: none;
+    flex-shrink: 0;
+    border: 1px solid var(--border-strong);
+    background: var(--card);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .msix-startup-btn:hover { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
   .bulb-strip {
     margin-top: 11px;
     padding-top: 10px;
@@ -1986,11 +2060,12 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
 
     <div class="ob-footer">
       <label class="switch-wrap">
-        <span class="switch">
+        <span id="obAutostartSwitchWrap" class="switch">
           <input id="obAutostart" type="checkbox">
           <span class="switch-track"></span>
         </span>
         <span id="obAutostartText" style="font-size:12.5px; font-weight:600; color:var(--ink);">Start automatically with Windows</span>
+        <button id="obAutostartMsixBtn" type="button" class="msix-startup-btn">Open Startup Apps &rarr;</button>
       </label>
       <div class="ob-actions">
         <button id="obCancelBtn" type="button" class="btn-link-subtle" style="display:none;">Cancel</button>
@@ -2104,12 +2179,15 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           <div id="openLoopFooter" class="openloop-bar">
             <div class="nits-group">
               <span id="panelBadge" class="panel-badge">300 nit &middot; Estimated SDR</span>
+              <span class="pill-micro">PEAK</span>
               <div class="nits-pills" aria-label="Panel peak luminance presets">
                 <button type="button" class="nits-btn active" data-nits="0">Auto</button>
                 <button type="button" class="nits-btn" data-nits="300">300</button>
                 <button type="button" class="nits-btn" data-nits="500">500</button>
                 <button type="button" class="nits-btn" data-nits="800">800</button>
               </div>
+              <span class="pill-sep" aria-hidden="true"></span>
+              <span class="pill-micro">PANEL</span>
               <div class="panel-pills" aria-label="Panel spectrum profile">
                 <button type="button" class="panel-btn active" data-panel="auto">Auto</button>
                 <button type="button" class="panel-btn" data-panel="wled_ips">W-LED</button>
@@ -2286,10 +2364,11 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
             <div class="switch-title">Start Automatically with Windows</div>
             <div id="autostartSub" class="switch-sub">Launch quietly to System Tray at Windows sign-in</div>
           </div>
-          <span class="switch">
+          <span id="autostartSwitchWrap" class="switch">
             <input id="autostartInput" type="checkbox">
             <span class="switch-track"></span>
           </span>
+          <button id="autostartMsixBtn" type="button" class="msix-startup-btn">Open Startup Apps &rarr;</button>
         </label>
       </section>
     </div>
@@ -2790,6 +2869,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
   dashCustom.copyBtn.id = "copyMonBtn";
 
   function setDashMode(mode, byUser) {
+    var modeChanged = (dashMode !== mode);
     dashMode = mode;
     if (byUser) formDirty = true;
     document.getElementById("tabUniform").className = mode === "uniform" ? "seg-btn active" : "seg-btn";
@@ -2798,7 +2878,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
     document.getElementById("dashPaneUniform").style.display = mode === "uniform" ? "block" : "none";
     document.getElementById("dashPaneWeekend").style.display = mode === "weekend" ? "flex" : "none";
     document.getElementById("dashPaneCustom").style.display = mode === "custom" ? "block" : "none";
-    closePopover();
+    if (byUser || modeChanged) closePopover();
   }
   document.getElementById("tabUniform").addEventListener("click", function() { setDashMode("uniform", true); });
   document.getElementById("tabWeekend").addEventListener("click", function() { setDashMode("weekend", true); });
@@ -2859,6 +2939,14 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
       openSettings("startupapps", "Opened Windows Startup Apps (MSIX).");
     }
   });
+  var obAutostartMsixBtn = document.getElementById("obAutostartMsixBtn");
+  if (obAutostartMsixBtn) {
+    obAutostartMsixBtn.addEventListener("click", function(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openSettings("startupapps", "Opened Windows Startup Apps (MSIX).");
+    });
+  }
 
   document.getElementById("obSubmitBtn").addEventListener("click", function() {
     var collected = collectSchedule(obMode, obUniformWake, obUniformSleep, obWdWake, obWdSleep, obWeWake, obWeSleep, obCustom.rows);
@@ -2892,18 +2980,84 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
   });
 
   /* ---------- Live Manual Sliders ---------- */
-  function estNits(pct, maxNits, gamma) {
+  var Y_LUT_ANCHORS = {
+    wled_ips: [[2200, 0.354], [2700, 0.432], [3400, 0.539], [4300, 0.672], [6500, 1.000]],
+    p3_ips:   [[2200, 0.410], [2700, 0.490], [3400, 0.580], [4300, 0.710], [6500, 1.000]],
+    woled:    [[2200, 0.360], [2700, 0.440], [3400, 0.540], [4300, 0.680], [6500, 1.000]],
+    qd_oled:  [[2200, 0.576], [2700, 0.654], [3400, 0.745], [4300, 0.835], [6500, 1.000]]
+  };
+
+  function resolvePanelType(st) {
+    if (!st) return "wled_ips";
+    var raw = String(st.panel_type || "auto").toLowerCase();
+    var eff = (raw === "auto") ? String(st.auto_panel_type || "wled_ips").toLowerCase() : raw;
+    return Y_LUT_ANCHORS[eff] ? eff : "wled_ips";
+  }
+
+  function yLutRetention(cct, panelType) {
+    if (cct === undefined || cct === null || !isFinite(Number(cct))) return 1.0;
+    var pt = (panelType && Y_LUT_ANCHORS[panelType]) ? panelType : "wled_ips";
+    var anchors = Y_LUT_ANCHORS[pt];
+    var val = Number(cct);
+    if (val <= anchors[0][0]) return anchors[0][1];
+    var last = anchors[anchors.length - 1];
+    if (val >= last[0]) return last[1];
+    for (var i = 0; i < anchors.length - 1; i++) {
+      var a = anchors[i], b = anchors[i + 1];
+      if (val >= a[0] && val <= b[0]) {
+        var frac = (val - a[0]) / Math.max(1e-6, b[0] - a[0]);
+        return Math.max(0.30, a[1] + (b[1] - a[1]) * frac);
+      }
+    }
+    return last[1];
+  }
+
+  function estNits(pct, maxNits, gamma, cct, panelType) {
     var minN = Math.max(15.0, 0.06 * maxNits);
     var norm = Math.max(0, Math.min(100, Number(pct) || 0)) / 100.0;
-    return minN + (maxNits - minN) * Math.pow(norm, Math.max(0.5, gamma || 2.0));
+    var rawNits = minN + (maxNits - minN) * Math.pow(norm, Math.max(0.5, gamma || 2.0));
+    return rawNits * yLutRetention(cct, panelType);
+  }
+
+  function cctToHex(cct) {
+    var k = Math.max(2200, Math.min(6500, Number(cct) || 4500));
+    var stops = [
+      [2200, 255, 138, 31],
+      [2700, 255, 167, 75],
+      [3200, 255, 190, 118],
+      [3700, 255, 208, 155],
+      [4500, 255, 230, 200],
+      [5500, 246, 248, 252],
+      [6500, 185, 218, 255]
+    ];
+    var r = stops[0][1], g = stops[0][2], b = stops[0][3];
+    if (k >= stops[stops.length - 1][0]) {
+      var last = stops[stops.length - 1];
+      r = last[1]; g = last[2]; b = last[3];
+    } else if (k > stops[0][0]) {
+      for (var i = 0; i < stops.length - 1; i++) {
+        var a = stops[i], c = stops[i + 1];
+        if (k >= a[0] && k <= c[0]) {
+          var f = (k - a[0]) / (c[0] - a[0]);
+          r = Math.round(a[1] + (c[1] - a[1]) * f);
+          g = Math.round(a[2] + (c[2] - a[2]) * f);
+          b = Math.round(a[3] + (c[3] - a[3]) * f);
+          break;
+        }
+      }
+    }
+    function hex2(n) { return (n < 16 ? "0" : "") + n.toString(16).toUpperCase(); }
+    return "#" + hex2(r) + hex2(g) + hex2(b);
   }
 
   function updateSliderLabels() {
     var pct = parseInt(briSlider.value, 10) || 70;
     var cct = parseInt(cctSlider.value, 10) || 4500;
-    var nits = estNits(pct, latestMaxNits, latestGamma);
+    var panelType = resolvePanelType(latestState);
+    var nits = estNits(pct, latestMaxNits, latestGamma, cct, panelType);
     briReadout.textContent = pct + "% (~" + Math.round(nits) + " nits)";
     cctReadout.textContent = cct + " K";
+    cctSlider.style.setProperty("--cct-thumb-color", cctToHex(cct));
   }
 
   function pushManualOverride() {
@@ -2997,6 +3151,14 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
     }
     postSetting({ start_with_windows: Boolean(autostartEl.checked) }, "Start with Windows: " + (autostartEl.checked ? "Enabled" : "Disabled"));
   });
+  var autostartMsixBtn = document.getElementById("autostartMsixBtn");
+  if (autostartMsixBtn) {
+    autostartMsixBtn.addEventListener("click", function(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openSettings("startupapps", "Opened Windows Startup Apps (MSIX).");
+    });
+  }
 
   Array.prototype.forEach.call(document.querySelectorAll(".nits-btn"), function(btn) {
     btn.addEventListener("click", function() {
@@ -3512,7 +3674,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
 
     var liveNitsRaw = (s.target_display_nits !== undefined && s.target_display_nits !== null && Number(s.target_display_nits) > 0)
       ? Number(s.target_display_nits)
-      : (Number(s.target_screen_nits) || Math.round(estNits(s.monitor_brightness_pct, latestMaxNits, latestGamma)));
+      : (Number(s.target_screen_nits) || Math.round(estNits(s.monitor_brightness_pct, latestMaxNits, latestGamma, s.monitor_cct_k || 5500, resolvePanelType(s))));
 
     if (s.sensor_occluded || !s.reading_valid) {
       mediEl.textContent = "--.-";
@@ -3654,6 +3816,8 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
 
     var autostartSub = document.getElementById("autostartSub");
     var obAutostartText = document.getElementById("obAutostartText");
+    var autostartSwitchWrap = document.getElementById("autostartSwitchWrap");
+    var obAutostartSwitchWrap = document.getElementById("obAutostartSwitchWrap");
     if (autostartSub) {
       autostartSub.textContent = isMsix
         ? "Managed in Windows Startup Apps (MSIX)"
@@ -3664,8 +3828,12 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         ? "Manage Windows Startup Apps (MSIX)"
         : "Start automatically with Windows";
     }
+    if (autostartSwitchWrap) autostartSwitchWrap.style.display = isMsix ? "none" : "inline-block";
+    if (autostartMsixBtn) autostartMsixBtn.style.display = isMsix ? "inline-flex" : "none";
+    if (obAutostartSwitchWrap) obAutostartSwitchWrap.style.display = isMsix ? "none" : "inline-block";
+    if (obAutostartMsixBtn) obAutostartMsixBtn.style.display = isMsix ? "inline-flex" : "none";
 
-    if (!formDirty) {
+    if (!formDirty && !activePicker) {
       var ws = s.weekly_schedule || {};
       hydrateEditor(ws, s.wake_hour, s.sleep_hour, dashUniformWake, dashUniformSleep, dashWdWake, dashWdSleep, dashWeWake, dashWeSleep, dashCustom.rows);
       setDashMode(detectScheduleMode(ws), false);

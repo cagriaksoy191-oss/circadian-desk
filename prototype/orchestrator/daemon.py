@@ -75,7 +75,7 @@ from spectral.photobiology import (
 
 logger = logging.getLogger("orchestrator")
 
-APP_VERSION: str = "1.0.0"
+APP_VERSION: str = "1.0.1"
 SINGLE_INSTANCE_MUTEX_NAME: str = "Local\\CircadianDesk_SingleInstance_v1"
 APP_LOG_MAX_BYTES: int = 2 * 1024 * 1024  # 2 MB cap (Guardrail G3)
 

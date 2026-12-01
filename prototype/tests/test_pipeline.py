@@ -3984,13 +3984,13 @@ def test_wave2_g1_single_instance_mutex_and_g2_version_fast_path(
 ) -> None:
     """
     Wave 2 (Guardrails G1 & G2 / Store Policy 10.1.2):
-    - G2: `--version` prints `Circadian Desk 1.0.0` and exits `0` BEFORE mutex/config/sockets.
+    - G2: `--version` prints `Circadian Desk 1.0.1` and exits `0` BEFORE mutex/config/sockets.
     - G1: Second interactive launch opens `http://127.0.0.1:8765` and exits `0`;
       second `--background` launch exits `0` silently without opening a browser.
     """
     import orchestrator.daemon as daemon_mod
 
-    assert daemon_mod.APP_VERSION == "1.0.0"
+    assert daemon_mod.APP_VERSION == "1.0.1"
     assert daemon_mod.SINGLE_INSTANCE_MUTEX_NAME == "Local\\CircadianDesk_SingleInstance_v1"
 
     # G2: --version must never touch mutex
@@ -4001,7 +4001,7 @@ def test_wave2_g1_single_instance_mutex_and_g2_version_fast_path(
     )
     rc_ver = daemon_main(["--version"])
     assert rc_ver == 0
-    assert "Circadian Desk 1.0.0" in capsys.readouterr().out
+    assert "Circadian Desk 1.0.1" in capsys.readouterr().out
 
     # G1: Already running instance (ERROR_ALREADY_EXISTS)
     opened_urls: list[str] = []
@@ -4206,7 +4206,7 @@ def test_wave3_web_ui_new_api_state_keys_and_panel_type_validation() -> None:
             assert snap["hdr_auto_paused"] is True
             assert snap["ddc_diagnostic"] == "WMI laptop backlight OK"
             assert snap["is_packaged_msix"] is True
-            assert snap["app_version"] == "1.0.0"
+            assert snap["app_version"] == "1.0.1"
 
             # Valid panel_type update -> 200
             conn.request(
@@ -4291,9 +4291,9 @@ def test_wave3_packaging_msix_manifest_policy_docs_and_release_workflow() -> Non
     proto_dir = Path(__file__).resolve().parents[1]
     repo_root = proto_dir.parent
 
-    # 1. pyproject.toml version 1.0.0
+    # 1. pyproject.toml version 1.0.1
     pyproject_txt = (proto_dir / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'version = "1.0.0"' in pyproject_txt
+    assert 'version = "1.0.1"' in pyproject_txt
 
     # 2. AppxManifest.xml Store certification invariants
     manifest_path = proto_dir / "packaging" / "msix" / "AppxManifest.xml"
@@ -4307,7 +4307,7 @@ def test_wave3_packaging_msix_manifest_policy_docs_and_release_workflow() -> Non
     }
     identity = root.find("m:Identity", ns)
     assert identity is not None
-    assert identity.attrib["Version"] == "1.0.0.0"
+    assert identity.attrib["Version"] == "1.0.1.0"
     assert identity.attrib["ProcessorArchitecture"] == "x64"
 
     app = root.find("m:Applications/m:Application", ns)
@@ -4365,8 +4365,8 @@ def test_wave4_build_windows_onedir_command_zip_layout_and_23_png_assets(tmp_pat
     import zipfile
     import build_windows as bw
 
-    assert bw.APP_VERSION == "1.0.0"
-    assert bw.APP_VERSION_QUAD == "1.0.0.0"
+    assert bw.APP_VERSION == "1.0.1"
+    assert bw.APP_VERSION_QUAD == "1.0.1.0"
     assert len(bw.MSIX_PNG_ASSET_SPECS) == 23
 
     win_manifest, ver_file = bw.write_win32_build_metadata(tmp_path / "meta")
@@ -4386,7 +4386,7 @@ def test_wave4_build_windows_onedir_command_zip_layout_and_23_png_assets(tmp_pat
     (fake_onedir / "_internal").mkdir(parents=True, exist_ok=True)
     (fake_onedir / "CircadianDesk.exe").write_bytes(b"MZ_TEST_EXE")
     (fake_onedir / "_internal" / "runtime.dll").write_bytes(b"DLL_TEST")
-    out_zip = tmp_path / "CircadianDesk-v1.0.0-win64-portable.zip"
+    out_zip = tmp_path / "CircadianDesk-v1.0.1-win64-portable.zip"
     bw.package_portable_zip(fake_onedir, out_zip, mode="onedir")
 
     with zipfile.ZipFile(out_zip, "r") as zf:
@@ -4441,5 +4441,263 @@ def test_wave4_open_windows_settings_uri_whitelist_strictness(
         ok, _ = wd_mod.open_windows_settings_uri(bad)
         assert ok is False
     assert launched == []
+
+
+# =============================================================================
+# v1.0.1 Polish, Live Store Identity & Persistent Memory Regression Suite
+# =============================================================================
+
+
+def test_v101_every_day_popover_poll_guard_in_web_ui() -> None:
+    """
+    v1.0.1 (ADR-009): Verify the 2-second `/api/state` poll NEVER closes or overwrites an open
+    time popover under Every Day mode (`modeChanged` guard in `setDashMode` + `!formDirty && !activePicker`
+    in `renderState`, and one-shot `!obInitialized` guard for onboarding `setObMode`).
+    """
+    state = OrchestratorState(mode="open_loop")
+    with LocalWebUIServer(state, host="127.0.0.1", port=0) as srv:
+        conn = http.client.HTTPConnection("127.0.0.1", srv.actual_port, timeout=5)
+        try:
+            conn.request("GET", "/")
+            resp = conn.getresponse()
+            html_out = resp.read().decode("utf-8")
+            assert resp.status == 200
+        finally:
+            conn.close()
+
+    # 1. setDashMode tracks modeChanged BEFORE mutating dashMode and only closes popover on user/change
+    assert "var modeChanged = (dashMode !== mode);" in html_out
+    assert "if (byUser || modeChanged) closePopover();" in html_out
+    idx_mc = html_out.index("var modeChanged = (dashMode !== mode);")
+    idx_assign = html_out.index("dashMode = mode;", idx_mc)
+    assert idx_mc < idx_assign, "modeChanged must be computed BEFORE assigning dashMode = mode!"
+
+    # 2. renderState guards schedule rehydration against BOTH formDirty AND activePicker
+    assert "if (!formDirty && !activePicker)" in html_out
+    # 3. Onboarding setObMode runs strictly once via !obInitialized
+    assert "if (!serverOnboardingCompleted && !obInitialized)" in html_out
+
+
+def test_v101_planckian_cct_slider_peak_panel_msix_btn_and_js_syntax() -> None:
+    """
+    v1.0.1: Verify Planckian 2200K->6500K `#manualCctSlider` stops & dynamic `--cct-thumb-color`,
+    `PEAK | PANEL` separator micro-labels, MSIX `#autostartMsixBtn` / `#obAutostartMsixBtn`
+    (preserving legacy `#autostartInput` & `#obAutostart` IDs), 0 external URLs, 0 `type="time"`,
+    0 `<select>`, and `node --check` EXIT 0 on extracted inline `<script>`.
+    """
+    import re
+    import subprocess
+    import tempfile
+
+    state = OrchestratorState(mode="open_loop", is_packaged_msix=True)
+    with LocalWebUIServer(state, host="127.0.0.1", port=0) as srv:
+        conn = http.client.HTTPConnection("127.0.0.1", srv.actual_port, timeout=5)
+        try:
+            conn.request("GET", "/")
+            resp = conn.getresponse()
+            html_out = resp.read().decode("utf-8")
+            assert resp.status == 200
+        finally:
+            conn.close()
+
+    assert "http://" not in html_out and "https://" not in html_out
+    assert 'type="time"' not in html_out
+    assert "<select" not in html_out.lower() and 'createElement("select")' not in html_out
+
+    expected_gradient = (
+        "linear-gradient(90deg, #FF8A1F 0%, #FFA74B 11.6%, #FFBE76 23.3%, "
+        "#FFD09B 34.9%, #FFE6C8 53.5%, #F6F8FC 76.7%, #B9DAFF 100%)"
+    )
+    assert expected_gradient in html_out
+    for tok in (
+        "#manualCctSlider::-webkit-slider-runnable-track",
+        "#manualCctSlider::-webkit-slider-thumb",
+        "#manualCctSlider::-moz-range-track",
+        "#manualCctSlider::-moz-range-thumb",
+        "--cct-thumb-color",
+        "function cctToHex(cct)",
+        'cctSlider.style.setProperty("--cct-thumb-color", cctToHex(cct));',
+        "function yLutRetention(cct, panelType)",
+        'class="pill-sep"',
+        '<span class="pill-micro">PEAK</span>',
+        '<span class="pill-micro">PANEL</span>',
+        'id="autostartMsixBtn"',
+        'id="obAutostartMsixBtn"',
+        'id="autostartInput"',
+        'id="obAutostart"',
+        "Open Startup Apps",
+    ):
+        assert tok in html_out, f"Missing expected v1.0.1 UI token: {tok}"
+
+    scripts = re.findall(r"<script[^>]*>(.*?)</script>", html_out, re.S | re.I)
+    assert len(scripts) >= 1
+    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+        tf.write("\n".join(scripts))
+        tmp_js = Path(tf.name)
+    try:
+        chk = subprocess.run(["node", "--check", str(tmp_js)], capture_output=True, text=True, timeout=15)
+        assert chk.returncode == 0, f"v1.0.1 inline JS syntax error:\n{chk.stderr}"
+    finally:
+        tmp_js.unlink(missing_ok=True)
+
+
+def test_v101_web_ui_js_ylut_and_cct_hex_behavioral_parity() -> None:
+    """
+    v1.0.1: Execute the exact JS `yLutRetention()`, `estNits()`, and `cctToHex()` functions
+    extracted from `web_ui.py` in Node.js and assert exact parity with Python
+    `photobiology.estimate_lut_luminance_retention()` across all 4 panel types & CCTs.
+    """
+    import re
+    import subprocess
+    import orchestrator.web_ui as web_ui_mod
+    from spectral.photobiology import (
+        PANEL_TYPES,
+        backlight_pct_to_nits,
+        estimate_lut_luminance_retention,
+    )
+
+    html_src = web_ui_mod._DASHBOARD_HTML
+    m_block = re.search(
+        r"(var Y_LUT_ANCHORS = \{.*?function cctToHex\(cct\) \{.*?\n  \})",
+        html_src,
+        re.S,
+    )
+    assert m_block is not None, "Could not extract Y_LUT_ANCHORS / yLutRetention / cctToHex block"
+    js_helpers = m_block.group(1)
+
+    probe_ccts = [2200, 2700, 3000, 3400, 4300, 5500, 6500]
+    node_script = (
+        js_helpers
+        + "\nconst panels = "
+        + json.dumps(list(PANEL_TYPES))
+        + ";\nconst ccts = "
+        + json.dumps(probe_ccts)
+        + ";\nconst ylut = {};\n"
+        + "for (const p of panels) { ylut[p] = {}; for (const k of ccts) ylut[p][k] = yLutRetention(k, p); }\n"
+        + "const hex = { 2200: cctToHex(2200), 3700: cctToHex(3700), 6500: cctToHex(6500) };\n"
+        + "const nits_sample = estNits(50, 496.7, 2.0, 3000, 'wled_ips');\n"
+        + "console.log(JSON.stringify({ ylut, hex, nits_sample }));\n"
+    )
+    proc = subprocess.run(["node", "-e", node_script], capture_output=True, text=True, timeout=15)
+    assert proc.returncode == 0, f"Node parity harness failed:\n{proc.stderr}"
+    out = json.loads(proc.stdout)
+
+    for panel in PANEL_TYPES:
+        for cct in probe_ccts:
+            py_val = estimate_lut_luminance_retention(float(cct), panel)
+            js_val = float(out["ylut"][panel][str(cct)])
+            assert abs(js_val - py_val) <= 0.005, f"Y_lut drift for {panel}@{cct}K: js={js_val} vs py={py_val}"
+
+    assert out["hex"]["2200"] == "#FF8A1F"
+    assert out["hex"]["3700"] == "#FFD09B"
+    assert out["hex"]["6500"] == "#B9DAFF"
+
+    py_nits_sample = backlight_pct_to_nits(50, max_nits=496.7, gamma=2.0) * estimate_lut_luminance_retention(
+        3000.0, "wled_ips"
+    )
+    assert abs(float(out["nits_sample"]) - py_nits_sample) <= 0.5
+
+
+def test_v101_version_consistency_msix_identity_winget_and_release_ci() -> None:
+    """
+    v1.0.1: Verify version lock (`1.0.1` / `1.0.1.0`), reserved Microsoft Store Partner Center
+    identity (`arAksoy.CircadianDesk`, `CN=DD28E863-F2A2-4CA4-B43C-9FF7FDBC45DC`, `Çağrı Aksoy`),
+    `.github/workflows/release.yml`, and all 3 WinGet 1.10.0 manifests stay 100% synchronized.
+    """
+    import xml.etree.ElementTree as ET
+    import build_windows as bw
+    import orchestrator.daemon as daemon_mod
+    import orchestrator.web_ui as web_ui_mod
+
+    proto_dir = Path(__file__).resolve().parents[1]
+    repo_root = proto_dir.parent
+
+    assert daemon_mod.APP_VERSION == "1.0.1"
+    assert web_ui_mod.DEFAULT_APP_VERSION == "1.0.1"
+    assert bw.APP_VERSION == "1.0.1"
+    assert bw.APP_VERSION_QUAD == "1.0.1.0"
+    assert bw.APP_VERSION_TUPLE == (1, 0, 1, 0)
+    assert 'version = "1.0.1"' in (proto_dir / "pyproject.toml").read_text(encoding="utf-8")
+
+    # Reserved Store Partner Center Identity in AppxManifest.xml
+    tree = ET.parse(proto_dir / "packaging" / "msix" / "AppxManifest.xml")
+    root = tree.getroot()
+    ns = {"m": "http://schemas.microsoft.com/appx/manifest/foundation/windows10"}
+    identity = root.find("m:Identity", ns)
+    assert identity is not None
+    assert identity.attrib["Name"] == "arAksoy.CircadianDesk"
+    assert identity.attrib["Publisher"] == "CN=DD28E863-F2A2-4CA4-B43C-9FF7FDBC45DC"
+    assert identity.attrib["Version"] == "1.0.1.0"
+    pub_disp = root.find("m:Properties/m:PublisherDisplayName", ns)
+    assert pub_disp is not None and pub_disp.text == "Çağrı Aksoy"
+
+    # CI workflow v1.0.1 artifacts & safety checks
+    wf_txt = (repo_root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    for token in (
+        'assert "1.0.1" in r_ver.stdout',
+        "CircadianDesk_1.0.1.0_x64.msix",
+        "CircadianDesk-v1.0.1-win64-portable.zip",
+        "HAS_SIGNPATH",
+        "$smoke | python -",
+    ):
+        assert token in wf_txt, f"Missing v1.0.1 CI token in release.yml: {token}"
+
+    # WinGet 1.10.0 manifests
+    winget_dir = proto_dir / "packaging" / "winget"
+    ver_yaml = (winget_dir / "CircadianDesk.CircadianDesk.yaml").read_text(encoding="utf-8")
+    inst_yaml = (winget_dir / "CircadianDesk.CircadianDesk.installer.yaml").read_text(encoding="utf-8")
+    loc_yaml = (winget_dir / "CircadianDesk.CircadianDesk.locale.en-US.yaml").read_text(encoding="utf-8")
+    assert "PackageVersion: 1.0.1" in ver_yaml
+    assert "PackageVersion: 1.0.1" in inst_yaml
+    assert "releases/download/v1.0.1/CircadianDesk-v1.0.1-win64-portable.zip" in inst_yaml
+    assert "ReleaseDate: 2026-11-30" in inst_yaml
+    assert "PackageVersion: 1.0.1" in loc_yaml
+    assert "releases/tag/v1.0.1" in loc_yaml
+
+
+def test_v101_persistent_memory_gitignore_and_live_store_links() -> None:
+    """
+    v1.0.1: Verify tracked persistent memory docs (`AGENTS.md`, `CLAUDE.md`, `CHANGELOG.md`,
+    `docs/{ARCHITECTURE,DECISIONS,TESTING}.md`), strict `.gitignore` boundary for `docs/internal/`,
+    `*_TR.md`, and `landing/LAUNCH_PLAYBOOK.md`, and live Microsoft Store ID (`9NM27LBC38HN`).
+    """
+    import subprocess
+
+    repo_root = Path(__file__).resolve().parents[2]
+
+    for rel in (
+        "AGENTS.md",
+        "CLAUDE.md",
+        "CHANGELOG.md",
+        "docs/ARCHITECTURE.md",
+        "docs/DECISIONS.md",
+        "docs/TESTING.md",
+    ):
+        doc_path = repo_root / rel
+        assert doc_path.is_file() and doc_path.stat().st_size > 80, f"Missing/empty memory doc: {rel}"
+
+    # Live Microsoft Store Product ID across public entry points
+    for rel in ("README.md", "prototype/README.md", "landing/index.html"):
+        txt = (repo_root / rel).read_text(encoding="utf-8")
+        assert "9NM27LBC38HN" in txt, f"Missing live Store ID 9NM27LBC38HN in {rel}"
+        assert "https://apps.microsoft.com/detail/9NM27LBC38HN" in txt
+
+    # Strict .gitignore privacy boundary
+    for ignored_rel in (
+        "docs/internal/HANDOFF.md",
+        "docs/internal/PROGRESS.md",
+        "docs/internal/RESEARCH_SYNTHESIS.md",
+        "Microsoft_Store_Basvuru_Paketi_TR.md",
+        "landing/LAUNCH_PLAYBOOK.md",
+    ):
+        chk = subprocess.run(
+            ["git", "check-ignore", "-q", ignored_rel],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert chk.returncode == 0, f"Internal file NOT ignored by .gitignore: {ignored_rel}"
+
 
 

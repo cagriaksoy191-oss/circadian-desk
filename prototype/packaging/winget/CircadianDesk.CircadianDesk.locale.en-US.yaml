@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
 
 PackageIdentifier: CircadianDesk.CircadianDesk
-PackageVersion: 1.0.1
+PackageVersion: 1.0.2
 PackageLocale: en-US
 Publisher: Çağrı Aksoy
 PublisherUrl: https://github.com/cagriaksoy191-oss/circadian-desk
@@ -36,7 +36,7 @@ Tags:
   - home-assistant
   - local-first
   - privacy
-ReleaseNotesUrl: https://github.com/cagriaksoy191-oss/circadian-desk/releases/tag/v1.0.1
+ReleaseNotesUrl: https://github.com/cagriaksoy191-oss/circadian-desk/releases/tag/v1.0.2
 Documentations:
   - DocumentLabel: Permissions & Privacy Policy
     DocumentUrl: https://github.com/cagriaksoy191-oss/circadian-desk/blob/main/PRIVACY.md

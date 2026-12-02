@@ -78,7 +78,7 @@ jobs:
           exe = pathlib.Path("prototype/dist/CircadianDesk/CircadianDesk.exe")
           r_ver = subprocess.run([str(exe), "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=True)
           print("Version output:", r_ver.stdout.strip())
-          assert "1.0.1" in r_ver.stdout, f"Unexpected --version output: {r_ver.stdout!r}"
+          assert "1.0.2" in r_ver.stdout, f"Unexpected --version output: {r_ver.stdout!r}"
           with tempfile.TemporaryDirectory() as td:
               tmp_csv = pathlib.Path(td) / "ci_smoke.csv"
               subprocess.run(
@@ -113,13 +113,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           # Never pass /nv — enforce full manifest & PNG asset schema validation
-          $msixOut = "prototype\dist\CircadianDesk_1.0.1.0_x64.msix"
+          $msixOut = "prototype\dist\CircadianDesk_1.0.2.0_x64.msix"
           & $makeAppx pack /d "prototype\dist\msix_stage" /p $msixOut /o
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           # Recompute SHA256SUMS.txt covering both Portable ZIP and MSIX package
           $files = @(
-            "prototype\dist\CircadianDesk-v1.0.1-win64-portable.zip",
+            "prototype\dist\CircadianDesk-v1.0.2-win64-portable.zip",
             $msixOut
           )
           $lines = foreach ($f in $files) {
@@ -132,8 +132,8 @@ jobs:
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
-            prototype/dist/CircadianDesk-v1.0.1-win64-portable.zip
-            prototype/dist/CircadianDesk_1.0.1.0_x64.msix
+            prototype/dist/CircadianDesk-v1.0.2-win64-portable.zip
+            prototype/dist/CircadianDesk_1.0.2.0_x64.msix
 
       - name: Upload workflow release artifacts
         id: upload_release
@@ -141,8 +141,8 @@ jobs:
         with:
           name: circadiandesk-windows-release
           path: |
-            prototype/dist/CircadianDesk-v1.0.1-win64-portable.zip
-            prototype/dist/CircadianDesk_1.0.1.0_x64.msix
+            prototype/dist/CircadianDesk-v1.0.2-win64-portable.zip
+            prototype/dist/CircadianDesk_1.0.2.0_x64.msix
             prototype/dist/SHA256SUMS.txt
 
       - name: Upload unsigned portable ZIP for optional SignPath signing
@@ -151,7 +151,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: circadiandesk-portable-zip
-          path: prototype/dist/CircadianDesk-v1.0.1-win64-portable.zip
+          path: prototype/dist/CircadianDesk-v1.0.2-win64-portable.zip
 
       - name: Optional OSS Authenticode signing via SignPath Foundation ($0)
         if: env.HAS_SIGNPATH == 'true'
@@ -172,6 +172,6 @@ jobs:
           name: Circadian Desk ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            prototype/dist/CircadianDesk-v1.0.1-win64-portable.zip
-            prototype/dist/CircadianDesk_1.0.1.0_x64.msix
+            prototype/dist/CircadianDesk-v1.0.2-win64-portable.zip
+            prototype/dist/CircadianDesk_1.0.2.0_x64.msix
             prototype/dist/SHA256SUMS.txt

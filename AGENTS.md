@@ -1,7 +1,7 @@
 # AGENTS.md — Circadian Desk Engineering & Session Routing Guide
 
 ## 1. Project Overview
-- **Product:** **Circadian Desk (`v1.0.1`)** — MIT-licensed, 100% local-first Windows 10/11 display backlight, GPU color-temperature, and optional local smart-light orchestrator (`Philips Hue CLIP v2`, `WiZ LAN UDP`, `Home Assistant MQTT`).
+- **Product:** **Circadian Desk (`v1.0.2`)** — MIT-licensed, 100% local-first Windows 10/11 display backlight, GPU color-temperature, and optional local smart-light orchestrator (`Philips Hue CLIP v2`, `WiZ LAN UDP`, `Home Assistant MQTT`).
 - **Live Distribution:** Approved & live on the **Microsoft Store** (`9NM27LBC38HN` · `winget install 9NM27LBC38HN --source msstore`, automatic Microsoft signing via `CodeIntegrity.cat`, zero SmartScreen/SAC) plus reproducible **GitHub Releases** (PSF CPython `--onedir --noupx`, `winget`, Scoop).
 - **Runtime Core:** Pure Python 3.10+ standard library (**0 third-party runtime dependencies**; `pyserial` optional only for USB-C optical hardware bench units).
 - **Scientific Scope:** Optical visual-comfort ergonomics aligned with **CIE S 026:2018** and **Brown et al. (2022)** (healthy daytime-active adults aged 18–55). Not a medical device; zero diagnostic, therapeutic, or sleep-cure claims.
@@ -27,7 +27,7 @@
 | [`PRIVACY.md`](PRIVACY.md) | Store Policy `10.5.1` zero-telemetry, zero-pixel-capture, `%LOCALAPPDATA%` storage policy |
 | [`CODE_SIGNING_POLICY.md`](CODE_SIGNING_POLICY.md) | MSIX signing, CI-only release governance, SLSA attestation, and SignPath Foundation policy |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Module map, MIRED/`Y_lut`/OLED photobiology, Win11 HDR/`S0ix`/MSIX pipeline, HTTP API, drivers, CI |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architecture Decision Records (`ADR-001`–`ADR-012`), solved bug root causes, rejected patterns |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architecture Decision Records (`ADR-001`–`ADR-013`), solved bug root causes, rejected patterns |
 | [`docs/TESTING.md`](docs/TESTING.md) | Full test, JS syntax, HiDPI screenshot, MSIX staging, WinGet validation, and CI gate commands |
 | `docs/internal/{HANDOFF,PROGRESS,RESEARCH_SYNTHESIS}.md` | *(Optional local-only, gitignored)* Cold-start session handoff, commit ledger, and 4-report research archive — read at session start if present on the developer workstation |
 

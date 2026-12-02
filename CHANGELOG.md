@@ -3,6 +3,22 @@
 All notable user-facing changes to **Circadian Desk** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] — 2026-12-02
+
+### Added
+- **Calm, Auto-Vanishing MSIX Startup-Retention Banner (`#msixStartupBanner`):** Under Microsoft Store MSIX installations where Windows defaults `windows.startupTask` to `OFF` (Store Policy `10.2.8`), displays a non-blocking, 1-click dismissible Braun top banner after setup reminding users they can enable auto-start in Windows Startup Apps and safely close the browser tab (running quietly in System Tray `^`). Live 4-second read-only HKCU polling detects when the switch is turned ON (`State in (2, 4)`), shows a brief green confirmation, and auto-hides the banner cleanly without restarting.
+- **Explicit MSIX Auto-Start Status Labels & System Tray Reassurance:** Onboarding and Settings now display exact live `ON / OFF` MSIX startup status alongside `Open Startup Apps →`, and post-setup feedback clarifies that closing the tab leaves Circadian Desk running quietly in the System Tray (`^`).
+- **Measured Idle Footprint Declaration:** Added verified 17-hour Windows 11 x64 MSIX RAM/CPU footprint telemetry to `README.md`.
+
+### Fixed
+- **Desktop OLED Full-Frame SDR Luminance Detection (`CTA-861.3` Byte `5`):** `parse_cta861_max_nits()` now prefers `CV_max_full_frame` (sustained 100% full-screen luminance) when valid (`100..1000 nits`, falling back cleanly to `CV_max` byte `4` when `0`) so flagship desktop QD-OLED / WOLED monitors reporting `1000 nit` 2% HDR peaks do not over-dim SDR daylight brightness.
+- **Manual Slider & 24-Hour Curve Scrubber Hero Nit Parity:** `_estimate_screen_nits()` now applies `Y_lut(cct, panel)` compensation during live manual override and 24-hour curve scrubbing so the top hero emitted-nit readout matches the Brightness slider readout exactly.
+
+### Changed
+- Bumped package, PyInstaller PE version, WinGet manifests, CI workflow, and MSIX manifest version from `1.0.1` (`1.0.1.0`) to `1.0.2` (`1.0.2.0`), expanding the offline regression suite to `78` deterministic tests.
+
+---
+
 ## [1.0.1] — 2026-11-30
 
 ### Added

@@ -3984,13 +3984,13 @@ def test_wave2_g1_single_instance_mutex_and_g2_version_fast_path(
 ) -> None:
     """
     Wave 2 (Guardrails G1 & G2 / Store Policy 10.1.2):
-    - G2: `--version` prints `Circadian Desk 1.0.1` and exits `0` BEFORE mutex/config/sockets.
+    - G2: `--version` prints `Circadian Desk 1.0.2` and exits `0` BEFORE mutex/config/sockets.
     - G1: Second interactive launch opens `http://127.0.0.1:8765` and exits `0`;
       second `--background` launch exits `0` silently without opening a browser.
     """
     import orchestrator.daemon as daemon_mod
 
-    assert daemon_mod.APP_VERSION == "1.0.1"
+    assert daemon_mod.APP_VERSION == "1.0.2"
     assert daemon_mod.SINGLE_INSTANCE_MUTEX_NAME == "Local\\CircadianDesk_SingleInstance_v1"
 
     # G2: --version must never touch mutex
@@ -4001,7 +4001,7 @@ def test_wave2_g1_single_instance_mutex_and_g2_version_fast_path(
     )
     rc_ver = daemon_main(["--version"])
     assert rc_ver == 0
-    assert "Circadian Desk 1.0.1" in capsys.readouterr().out
+    assert "Circadian Desk 1.0.2" in capsys.readouterr().out
 
     # G1: Already running instance (ERROR_ALREADY_EXISTS)
     opened_urls: list[str] = []
@@ -4206,7 +4206,7 @@ def test_wave3_web_ui_new_api_state_keys_and_panel_type_validation() -> None:
             assert snap["hdr_auto_paused"] is True
             assert snap["ddc_diagnostic"] == "WMI laptop backlight OK"
             assert snap["is_packaged_msix"] is True
-            assert snap["app_version"] == "1.0.1"
+            assert snap["app_version"] == "1.0.2"
 
             # Valid panel_type update -> 200
             conn.request(
@@ -4291,9 +4291,9 @@ def test_wave3_packaging_msix_manifest_policy_docs_and_release_workflow() -> Non
     proto_dir = Path(__file__).resolve().parents[1]
     repo_root = proto_dir.parent
 
-    # 1. pyproject.toml version 1.0.1
+    # 1. pyproject.toml version 1.0.2
     pyproject_txt = (proto_dir / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'version = "1.0.1"' in pyproject_txt
+    assert 'version = "1.0.2"' in pyproject_txt
 
     # 2. AppxManifest.xml Store certification invariants
     manifest_path = proto_dir / "packaging" / "msix" / "AppxManifest.xml"
@@ -4307,7 +4307,7 @@ def test_wave3_packaging_msix_manifest_policy_docs_and_release_workflow() -> Non
     }
     identity = root.find("m:Identity", ns)
     assert identity is not None
-    assert identity.attrib["Version"] == "1.0.1.0"
+    assert identity.attrib["Version"] == "1.0.2.0"
     assert identity.attrib["ProcessorArchitecture"] == "x64"
 
     app = root.find("m:Applications/m:Application", ns)
@@ -4365,8 +4365,8 @@ def test_wave4_build_windows_onedir_command_zip_layout_and_23_png_assets(tmp_pat
     import zipfile
     import build_windows as bw
 
-    assert bw.APP_VERSION == "1.0.1"
-    assert bw.APP_VERSION_QUAD == "1.0.1.0"
+    assert bw.APP_VERSION == "1.0.2"
+    assert bw.APP_VERSION_QUAD == "1.0.2.0"
     assert len(bw.MSIX_PNG_ASSET_SPECS) == 23
 
     win_manifest, ver_file = bw.write_win32_build_metadata(tmp_path / "meta")
@@ -4386,7 +4386,7 @@ def test_wave4_build_windows_onedir_command_zip_layout_and_23_png_assets(tmp_pat
     (fake_onedir / "_internal").mkdir(parents=True, exist_ok=True)
     (fake_onedir / "CircadianDesk.exe").write_bytes(b"MZ_TEST_EXE")
     (fake_onedir / "_internal" / "runtime.dll").write_bytes(b"DLL_TEST")
-    out_zip = tmp_path / "CircadianDesk-v1.0.1-win64-portable.zip"
+    out_zip = tmp_path / "CircadianDesk-v1.0.2-win64-portable.zip"
     bw.package_portable_zip(fake_onedir, out_zip, mode="onedir")
 
     with zipfile.ZipFile(out_zip, "r") as zf:
@@ -4612,12 +4612,12 @@ def test_v101_version_consistency_msix_identity_winget_and_release_ci() -> None:
     proto_dir = Path(__file__).resolve().parents[1]
     repo_root = proto_dir.parent
 
-    assert daemon_mod.APP_VERSION == "1.0.1"
-    assert web_ui_mod.DEFAULT_APP_VERSION == "1.0.1"
-    assert bw.APP_VERSION == "1.0.1"
-    assert bw.APP_VERSION_QUAD == "1.0.1.0"
-    assert bw.APP_VERSION_TUPLE == (1, 0, 1, 0)
-    assert 'version = "1.0.1"' in (proto_dir / "pyproject.toml").read_text(encoding="utf-8")
+    assert daemon_mod.APP_VERSION == "1.0.2"
+    assert web_ui_mod.DEFAULT_APP_VERSION == "1.0.2"
+    assert bw.APP_VERSION == "1.0.2"
+    assert bw.APP_VERSION_QUAD == "1.0.2.0"
+    assert bw.APP_VERSION_TUPLE == (1, 0, 2, 0)
+    assert 'version = "1.0.2"' in (proto_dir / "pyproject.toml").read_text(encoding="utf-8")
 
     # Reserved Store Partner Center Identity in AppxManifest.xml
     tree = ET.parse(proto_dir / "packaging" / "msix" / "AppxManifest.xml")
@@ -4627,32 +4627,32 @@ def test_v101_version_consistency_msix_identity_winget_and_release_ci() -> None:
     assert identity is not None
     assert identity.attrib["Name"] == "arAksoy.CircadianDesk"
     assert identity.attrib["Publisher"] == "CN=DD28E863-F2A2-4CA4-B43C-9FF7FDBC45DC"
-    assert identity.attrib["Version"] == "1.0.1.0"
+    assert identity.attrib["Version"] == "1.0.2.0"
     pub_disp = root.find("m:Properties/m:PublisherDisplayName", ns)
     assert pub_disp is not None and pub_disp.text == "Çağrı Aksoy"
 
-    # CI workflow v1.0.1 artifacts & safety checks
+    # CI workflow v1.0.2 artifacts & safety checks
     wf_txt = (repo_root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     for token in (
-        'assert "1.0.1" in r_ver.stdout',
-        "CircadianDesk_1.0.1.0_x64.msix",
-        "CircadianDesk-v1.0.1-win64-portable.zip",
+        'assert "1.0.2" in r_ver.stdout',
+        "CircadianDesk_1.0.2.0_x64.msix",
+        "CircadianDesk-v1.0.2-win64-portable.zip",
         "HAS_SIGNPATH",
         "$smoke | python -",
     ):
-        assert token in wf_txt, f"Missing v1.0.1 CI token in release.yml: {token}"
+        assert token in wf_txt, f"Missing v1.0.2 CI token in release.yml: {token}"
 
     # WinGet 1.10.0 manifests
     winget_dir = proto_dir / "packaging" / "winget"
     ver_yaml = (winget_dir / "CircadianDesk.CircadianDesk.yaml").read_text(encoding="utf-8")
     inst_yaml = (winget_dir / "CircadianDesk.CircadianDesk.installer.yaml").read_text(encoding="utf-8")
     loc_yaml = (winget_dir / "CircadianDesk.CircadianDesk.locale.en-US.yaml").read_text(encoding="utf-8")
-    assert "PackageVersion: 1.0.1" in ver_yaml
-    assert "PackageVersion: 1.0.1" in inst_yaml
-    assert "releases/download/v1.0.1/CircadianDesk-v1.0.1-win64-portable.zip" in inst_yaml
-    assert "ReleaseDate: 2026-11-30" in inst_yaml
-    assert "PackageVersion: 1.0.1" in loc_yaml
-    assert "releases/tag/v1.0.1" in loc_yaml
+    assert "PackageVersion: 1.0.2" in ver_yaml
+    assert "PackageVersion: 1.0.2" in inst_yaml
+    assert "releases/download/v1.0.2/CircadianDesk-v1.0.2-win64-portable.zip" in inst_yaml
+    assert "ReleaseDate: 2026-12-02" in inst_yaml
+    assert "PackageVersion: 1.0.2" in loc_yaml
+    assert "releases/tag/v1.0.2" in loc_yaml
 
 
 def test_v101_persistent_memory_gitignore_and_live_store_links() -> None:
@@ -4698,6 +4698,176 @@ def test_v101_persistent_memory_gitignore_and_live_store_links() -> None:
             timeout=10,
         )
         assert chk.returncode == 0, f"Internal file NOT ignored by .gitignore: {ignored_rel}"
+
+
+# =============================================================================
+# v1.0.2 MSIX Day-2 Startup Retention, OLED Full-Frame SDR Peak & Y_lut Scrub Suite
+# =============================================================================
+
+
+def test_v102_cta861_prefers_full_frame_sdr_peak_for_oled_monitors() -> None:
+    """
+    v1.0.2 (ADR-013): Verify `parse_cta861_max_nits()` prefers CTA-861.3 byte 5
+    (`CV_max_full_frame`, sustained full-screen SDR peak) when valid (`100..1000 nits`)
+    so desktop QD-OLED/WOLED monitors reporting `1000 nits` 2% HDR peak in byte 4 do NOT
+    over-dim SDR daylight brightness to ~23%. Also verifies clean fallback when byte 5 == 0.
+    """
+    from spectral.photobiology import nits_to_backlight_pct
+
+    # Case 1: Flagship desktop QD-OLED (byte 4 = 0x8B -> ~1013 nits 2% HDR peak;
+    #         byte 5 = 0x4A -> ~248.4 nits sustained 100% SDR full-frame; byte 6 = 0x05).
+    cta_oled = bytearray(128)
+    cta_oled[0] = 0x02
+    cta_oled[1] = 0x03
+    cta_oled[2] = 0x10
+    cta_oled[4:11] = bytes((0xE6, 0x06, 0x05, 0x01, 0x8B, 0x4A, 0x05))
+
+    parsed_oled = parse_cta861_max_nits(bytes(cta_oled))
+    assert parsed_oled is not None
+    oled_nits, _oled_min = parsed_oled
+    assert abs(oled_nits - 248.4) <= 0.5, f"Expected full-frame ~248.4 nits, got {oled_nits}"
+    # Daylight 220 nits maps to a healthy ~89% DDC/CI instead of ~23%
+    day_pct = nits_to_backlight_pct(220.0, max_nits=oled_nits, gamma=1.2)
+    assert day_pct >= 80, f"Expected >=80% SDR daylight brightness on OLED, got {day_pct}%"
+
+    # Case 2: Byte 5 == 0 (monitor omitted full-frame luminance) -> falls back to byte 4 (0x6A -> ~496.7)
+    cta_fallback = bytearray(128)
+    cta_fallback[0] = 0x02
+    cta_fallback[1] = 0x03
+    cta_fallback[2] = 0x10
+    cta_fallback[4:11] = bytes((0xE6, 0x06, 0x05, 0x01, 0x6A, 0x00, 0x48))
+
+    parsed_fb = parse_cta861_max_nits(bytes(cta_fallback))
+    assert parsed_fb is not None
+    assert abs(parsed_fb[0] - 496.7) <= 0.2
+
+
+def test_v102_msix_startup_policy_states_and_live_snapshot_refresh(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    v1.0.2 (ADR-013): Verify `get_windows_autostart_enabled()` handles MSIX StartupTask
+    states (`2 = Enabled`, `4 = EnabledByPolicy` -> True; `0/1/3/None` -> False) AND
+    `OrchestratorState.update_snapshot(start_with_windows=...)` live-updates `/api/state`
+    so the MSIX startup-retention banner auto-vanishes without restarting Circadian Desk.
+    """
+    import orchestrator.display.windows_display as wd_mod
+
+    monkeypatch.setattr(wd_mod.sys, "platform", "win32")
+    monkeypatch.setattr(wd_mod, "is_packaged_msix", lambda: True)
+
+    for state_val, expected in ((0, False), (1, False), (2, True), (3, False), (4, True), (None, False)):
+        monkeypatch.setattr(wd_mod, "get_msix_startup_state", lambda *_a, _v=state_val, **_kw: _v)
+        assert wd_mod.get_windows_autostart_enabled() is expected, (
+            f"MSIX state {state_val!r} should map to {expected}"
+        )
+
+    state = OrchestratorState(
+        mode="open_loop",
+        is_packaged_msix=True,
+        start_with_windows=False,
+        onboarding_completed=True,
+    )
+    assert state.to_dict()["start_with_windows"] is False
+    # Omitting start_with_windows (None) preserves current value
+    state.update_snapshot(phase="EVENING")
+    assert state.to_dict()["start_with_windows"] is False
+    # Live poll flips False -> True
+    state.update_snapshot(start_with_windows=True)
+    assert state.to_dict()["start_with_windows"] is True
+
+
+def test_v102_manual_override_estimate_screen_nits_applies_ylut_retention() -> None:
+    """
+    v1.0.2: Verify `_estimate_screen_nits(..., compensate_lut=True)` applies `Y_lut(cct, panel)`
+    so Hero nits stays 100% locked to the Brightness slider readout while dragging manual
+    sliders or scrubbing the 24-hour SVG curve.
+    """
+    from orchestrator.daemon import _estimate_screen_nits
+    from spectral.photobiology import (
+        PANEL_TYPES,
+        backlight_pct_to_nits,
+        estimate_lut_luminance_retention,
+    )
+
+    raw_nits = _estimate_screen_nits(50, 496.7, 2.0)
+    assert abs(raw_nits - backlight_pct_to_nits(50, max_nits=496.7, gamma=2.0)) <= 0.1
+
+    for panel in PANEL_TYPES:
+        for cct in (2200.0, 3000.0, 4300.0, 6500.0):
+            comp_nits = _estimate_screen_nits(
+                50,
+                496.7,
+                2.0,
+                cct_k=cct,
+                panel_type=panel,
+                compensate_lut=True,
+            )
+            expected = round(
+                backlight_pct_to_nits(50, max_nits=496.7, gamma=2.0)
+                * estimate_lut_luminance_retention(cct, panel),
+                1,
+            )
+            assert abs(comp_nits - expected) <= 0.2, (
+                f"Y_lut mismatch for {panel}@{cct}K: got {comp_nits}, expected {expected}"
+            )
+
+
+def test_v102_msix_startup_retention_banner_and_tray_reassurance_in_web_ui() -> None:
+    """
+    v1.0.2 (ADR-013): Verify Option B2 calm dismissible auto-vanishing MSIX startup banner,
+    explicit ON/OFF onboarding status text, System Tray `^` reassurance, zero external URLs,
+    zero `<input type="time">` / `<select>`, and `node --check` EXIT 0 on inline JS.
+    """
+    import re
+    import subprocess
+    import tempfile
+
+    state = OrchestratorState(
+        mode="open_loop",
+        is_packaged_msix=True,
+        start_with_windows=False,
+        onboarding_completed=True,
+    )
+    with LocalWebUIServer(state, host="127.0.0.1", port=0) as srv:
+        conn = http.client.HTTPConnection("127.0.0.1", srv.actual_port, timeout=5)
+        try:
+            conn.request("GET", "/")
+            resp = conn.getresponse()
+            html_out = resp.read().decode("utf-8")
+            assert resp.status == 200
+        finally:
+            conn.close()
+
+    assert "http://" not in html_out and "https://" not in html_out
+    assert 'type="time"' not in html_out
+    assert "<select" not in html_out.lower() and 'createElement("select")' not in html_out
+
+    for tok in (
+        'id="msixStartupBanner"',
+        'id="msixBannerOpenBtn"',
+        'id="msixBannerDismissBtn"',
+        "cd_msix_startup_banner_dismissed_v1",
+        "function updateMsixStartupBanner(isMsix, autoOn, onboarded)",
+        "Auto-start is OFF",
+        "Auto-start: OFF (Windows Store default)",
+        "Auto-start enabled",
+        "Safe to close this tab",
+        "System Tray",
+    ):
+        assert tok in html_out, f"Missing expected v1.0.2 UI token: {tok}"
+
+    scripts = re.findall(r"<script[^>]*>(.*?)</script>", html_out, re.S | re.I)
+    assert len(scripts) >= 1
+    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+        tf.write("\n".join(scripts))
+        tmp_js = Path(tf.name)
+    try:
+        chk = subprocess.run(["node", "--check", str(tmp_js)], capture_output=True, text=True, timeout=15)
+        assert chk.returncode == 0, f"v1.0.2 inline JS syntax error:\n{chk.stderr}"
+    finally:
+        tmp_js.unlink(missing_ok=True)
+
 
 
 

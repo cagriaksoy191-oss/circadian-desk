@@ -77,3 +77,15 @@ This log captures key architectural decisions, root causes of non-obvious bugs s
   3. **3-primary RGB "zero-color-shift blue blocking" claims:** Mathematically `0.0%` ($\dim(\ker M_{3\times 3}) = 0$).
   4. **`$400+` EV certificates & bundled-shipping hardware underpricing:** Replaced by `$0` MS Store MSIX + `$0` SignPath Foundation OSS signing and separate Crowd Supply/Mouser shipping economics.
   5. **Nagware, padlocks, subscriptions, or medical/sleep-cure marketing claims:** Core desktop software stays permanently free, quiet, and strictly optical visual-comfort scoped.
+
+## ADR-013: MSIX Day-2 Startup Retention (Option B2 Banner) & OLED CTA-861.3 Full-Frame Peak
+- **Status:** Accepted (`v1.0.2`)
+- **Context:**
+  1. Store Policy `10.2.8` requires `windows.startupTask` `Enabled="false"` on fresh MSIX installs. In `v1.0.1`, the muted onboarding footer link was easily missed, creating high Day-2 reboot churn, AND `daemon.py` only read `get_windows_autostart_enabled()` once at boot so turning the switch ON in Windows Settings never updated `/api/state` live. Raw `ctypes` WinRT `StartupTask.RequestEnableAsync()` was rejected because a headless tray/browser daemon has no top-level Win32 `HWND` (`IInitializeWithWindow`), creating high crash risk.
+  2. Desktop QD-OLED/WOLED monitors (`AW3225QF`, `PG32UCDM`, `32GS95UE`) report `~1000 nits` (2–10% HDR window peak) in CTA-861.3 byte `4` (`CV_max`), while sustained 100% SDR peak (`CV_max_full_frame`, byte `5`) is `~250 nits`. Reading byte `4` caused daytime SDR brightness to over-dim (`~23%` DDC/CI).
+  3. Manual sliders and 24h curve scrubbing called `_estimate_screen_nits()` without `Y_lut` retention, causing Hero nits to read ~2× higher than the Brightness slider preview during scrubbing.
+- **Decision:**
+  1. Keep single-screen untouched onboarding (no second blocking modal); display a calm, non-blocking, 1-click permanently dismissible (`localStorage`) dashboard top banner (`#msixStartupBanner`) strictly when `is_packaged_msix && !start_with_windows && !dismissed`, paired with a 4-second throttled read-only `get_windows_autostart_enabled()` poll (`State in (2, 4)`) so the banner auto-vanishes with a brief green checkmark the moment the user flips Windows Startup Apps ON. Also reassure users that closing the browser tab leaves Circadian Desk running quietly in the System Tray (`^`).
+  2. Prefer CTA-861.3 byte `5` (`CV_max_full_frame`) when `100 <= nits <= 1000`, falling back cleanly to byte `4` (`CV_max`) whenever byte `5 == 0`.
+  3. Pass `compensate_lut=True` with live `manual_cct` and effective `panel_type` into `_estimate_screen_nits()` during manual overrides and curve scrubbing.
+- **Consequences:** 100% Store Policy `10.2.8` & `10.1.2` compliant with zero blocking modals, zero COM/WinRT crash risk, accurate OLED SDR daytime brightness, and locked Hero/Slider nit parity during live scrubbing.

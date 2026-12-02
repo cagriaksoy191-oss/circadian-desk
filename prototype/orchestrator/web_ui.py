@@ -32,7 +32,7 @@ VALID_PANEL_TYPES: tuple[str, ...] = ("auto", "wled_ips", "p3_ips", "woled", "qd
 ALLOWED_SETTINGS_TARGETS: frozenset[str] = frozenset(
     {"nightlight", "colorfilter", "display", "startupapps"}
 )
-DEFAULT_APP_VERSION = "1.0.1"
+DEFAULT_APP_VERSION = "1.0.2"
 
 
 def _utc_now_iso() -> str:
@@ -435,6 +435,7 @@ class OrchestratorState:
         hdr_auto_paused: bool | None = None,
         ddc_diagnostic: str | None = None,
         is_packaged_msix: bool | None = None,
+        start_with_windows: bool | None = None,
         app_version: str | None = None,
         csv_path: str | Path | None = None,
         updated_at_iso: str | None = None,
@@ -549,6 +550,8 @@ class OrchestratorState:
                 self._ddc_diagnostic = str(ddc_diagnostic)
             if is_packaged_msix is not None:
                 self._is_packaged_msix = bool(is_packaged_msix)
+            if start_with_windows is not None:
+                self._start_with_windows = bool(start_with_windows)
             if app_version is not None:
                 self._app_version = str(app_version)
             if csv_path is not None:
@@ -1549,6 +1552,46 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
   .banner.show { display: flex; }
   .banner-red { background: var(--red-bg); border: 1px solid #E5A092; color: #7C2211; }
   .banner-amber { background: var(--amber-bg); border: 1px solid #ECC985; color: #744207; }
+  .banner-green { background: var(--green-bg); border: 1px solid #B7DEC6; color: var(--green); }
+  .msix-banner-copy {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+    line-height: 1.35;
+  }
+  .msix-banner-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--amber);
+    flex-shrink: 0;
+  }
+  .banner-green .msix-banner-dot { background: var(--green); }
+  .msix-banner-tray {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .msix-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .banner-dismiss {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .banner-dismiss:hover { color: var(--ink); background: rgba(22, 21, 19, 0.06); }
   #conflictsContainer { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
   #conflictsContainer:empty { display: none; margin: 0; }
 
@@ -2102,6 +2145,19 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
     </div>
   </div>
   <div id="conflictsContainer" role="status" aria-live="polite"></div>
+  <div id="msixStartupBanner" class="banner banner-amber" role="status" aria-live="polite">
+    <div class="msix-banner-copy">
+      <span id="msixBannerDot" class="msix-banner-dot" aria-hidden="true"></span>
+      <span id="msixBannerText">
+        <strong>Auto-start is OFF</strong> &mdash; Enable Circadian Desk in Windows Startup Apps so it returns automatically after you reboot.
+        <span class="msix-banner-tray">Safe to close this tab &mdash; runs quietly in System Tray (<strong>^</strong>).</span>
+      </span>
+    </div>
+    <div id="msixBannerActions" class="msix-banner-actions">
+      <button id="msixBannerOpenBtn" type="button" class="banner-act">Open Startup Apps &rarr;</button>
+      <button id="msixBannerDismissBtn" type="button" class="banner-dismiss">Not now</button>
+    </div>
+  </div>
 
   <main class="bento-grid">
     <!-- ========== LEFT COLUMN: OPTICAL COCKPIT ========== -->
@@ -2971,7 +3027,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           formDirty = false;
           closePopover();
           syncGateVisibility();
-          setMsg("Schedule active (" + hourToHHMM(res.d.wake_hour) + " \u2192 " + hourToHHMM(res.d.sleep_hour) + ").", false);
+          setMsg("Schedule active (" + hourToHHMM(res.d.wake_hour) + " \u2192 " + hourToHHMM(res.d.sleep_hour) + "). Safe to close this tab \u2014 runs in System Tray (^).", false);
           poll();
         } else {
           alert(res.d.error || "Wake and sleep times must differ.");
@@ -3572,6 +3628,69 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
     }
   }
 
+  var MSIX_DISMISS_KEY = "cd_msix_startup_banner_dismissed_v1";
+  var msixBannerDismissed = false;
+  try {
+    msixBannerDismissed = Boolean(window.localStorage && window.localStorage.getItem(MSIX_DISMISS_KEY) === "1");
+  } catch (_msixErr) {}
+  var msixBannerWasShownOff = false;
+  var msixBannerConfirmedUntil = 0;
+
+  var msixBannerOpenBtn = document.getElementById("msixBannerOpenBtn");
+  if (msixBannerOpenBtn) {
+    msixBannerOpenBtn.addEventListener("click", function(ev) {
+      ev.preventDefault();
+      openSettings("startupapps", "Opened Windows Startup Apps \u2014 turn Circadian Desk ON and this banner will close automatically.");
+    });
+  }
+  var msixBannerDismissBtn = document.getElementById("msixBannerDismissBtn");
+  if (msixBannerDismissBtn) {
+    msixBannerDismissBtn.addEventListener("click", function(ev) {
+      ev.preventDefault();
+      msixBannerDismissed = true;
+      msixBannerWasShownOff = false;
+      try {
+        if (window.localStorage) window.localStorage.setItem(MSIX_DISMISS_KEY, "1");
+      } catch (_msixErr2) {}
+      var bEl = document.getElementById("msixStartupBanner");
+      if (bEl) bEl.className = "banner banner-amber";
+    });
+  }
+
+  function updateMsixStartupBanner(isMsix, autoOn, onboarded) {
+    var bEl = document.getElementById("msixStartupBanner");
+    var txtEl = document.getElementById("msixBannerText");
+    var actEl = document.getElementById("msixBannerActions");
+    if (!bEl || !txtEl || !actEl) return;
+
+    if (!isMsix || !onboarded) {
+      bEl.className = "banner banner-amber";
+      return;
+    }
+    if (autoOn) {
+      if (msixBannerWasShownOff) {
+        msixBannerWasShownOff = false;
+        msixBannerConfirmedUntil = Date.now() + 3500;
+      }
+      if (Date.now() < msixBannerConfirmedUntil) {
+        bEl.className = "banner banner-green show";
+        txtEl.innerHTML = '<strong>Auto-start enabled \u2713</strong> &mdash; Circadian Desk will start automatically with Windows. Safe to close this tab (runs in System Tray <strong>^</strong>).';
+        actEl.style.display = "none";
+      } else {
+        bEl.className = "banner banner-amber";
+      }
+      return;
+    }
+    if (msixBannerDismissed) {
+      bEl.className = "banner banner-amber";
+      return;
+    }
+    msixBannerWasShownOff = true;
+    bEl.className = "banner banner-amber show";
+    txtEl.innerHTML = '<strong>Auto-start is OFF</strong> &mdash; Enable Circadian Desk in Windows Startup Apps so it returns automatically after you reboot. <span class="msix-banner-tray">Safe to close this tab &mdash; runs quietly in System Tray (<strong>^</strong>).</span>';
+    actEl.style.display = "flex";
+  }
+
   /* ---------- Main State Hydrator ---------- */
   function renderState(s) {
     latestState = s;
@@ -3814,24 +3933,26 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
     browserFsEl.checked = Boolean(s.auto_pause_browser_fullscreen);
     autostartEl.checked = Boolean(s.start_with_windows);
 
+    var autoOn = Boolean(s.start_with_windows);
     var autostartSub = document.getElementById("autostartSub");
     var obAutostartText = document.getElementById("obAutostartText");
     var autostartSwitchWrap = document.getElementById("autostartSwitchWrap");
     var obAutostartSwitchWrap = document.getElementById("obAutostartSwitchWrap");
     if (autostartSub) {
       autostartSub.textContent = isMsix
-        ? "Managed in Windows Startup Apps (MSIX)"
+        ? (autoOn ? "Enabled in Windows Startup Apps (MSIX)" : "Currently OFF \u2014 enable in Windows Startup Apps (MSIX)")
         : "Launch quietly to System Tray at Windows sign-in";
     }
     if (obAutostartText) {
       obAutostartText.textContent = isMsix
-        ? "Manage Windows Startup Apps (MSIX)"
+        ? (autoOn ? "Auto-start: ON (Windows Startup Apps)" : "Auto-start: OFF (Windows Store default)")
         : "Start automatically with Windows";
     }
     if (autostartSwitchWrap) autostartSwitchWrap.style.display = isMsix ? "none" : "inline-block";
     if (autostartMsixBtn) autostartMsixBtn.style.display = isMsix ? "inline-flex" : "none";
     if (obAutostartSwitchWrap) obAutostartSwitchWrap.style.display = isMsix ? "none" : "inline-block";
     if (obAutostartMsixBtn) obAutostartMsixBtn.style.display = isMsix ? "inline-flex" : "none";
+    updateMsixStartupBanner(isMsix, autoOn, serverOnboardingCompleted);
 
     if (!formDirty && !activePicker) {
       var ws = s.weekly_schedule || {};

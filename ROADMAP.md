@@ -4,30 +4,30 @@ Circadian Desk follows a **software-first, user-signal-gated** engineering roadm
 
 ---
 
-## Shipped — `v1.0.0` (Current Release)
+## Shipped — `v1.0.2` (Current Release)
 
 - **Photobiology & Display Metrology**
   - Smooth, continuous **MIRED-space** (`10^6 / K`) circadian curve with von Kries transition rate limiting and an 8-second gentle first-evening activation glide.
-  - **1D-LUT luminance retention (`Y_lut`) compensation** inside backlight mapping to prevent double-dimming when color temperature warms.
+  - **1D-LUT luminance retention (`Y_lut`) compensation** inside backlight mapping, live manual sliders, and 24-hour curve scrubbing to prevent double-dimming when color temperature warms.
   - **Panel spectrum profiles** (`W-LED IPS`, `DCI-P3 IPS`, `WOLED`, `QD-OLED`) with QD-OLED `-350K` / P3 `-150K` melanopic compensation and a mandatory **`>= 42 nit` OLED hardware floor** (anti near-black crush & deep PWM).
-  - Read-only **EDID physical dimensions (`Ω_proj`) & CIE 1931 gamut detection** + bounded Windows Dark/Light Mode (`AppsUseLightTheme`) corneal `m-EDI` estimation.
+  - Read-only **EDID sustained full-frame peak luminance (`CTA-861.3 CV_max_full_frame`)**, physical dimensions (`Ω_proj`) & CIE 1931 gamut detection + bounded Windows Dark/Light Mode (`AppsUseLightTheme`) corneal `m-EDI` estimation.
 - **Windows 11 Reliability & Zero-Admin Architecture**
   - `GET_ADVANCED_COLOR_INFO_2 (type=15)` accurate SDR / WCG (ACM) / HDR detection with **automatic Windows HDR Auto-Pause** and auto-resume.
   - **Modern Standby (`S0ix`)** suspend/resume protection (`WS_POPUP` + `GUID_CONSOLE_DISPLAY_STATE` + `PowerRegisterSuspendResumeNotification` + `WM_DISPLAYCHANGE`).
   - Automatic **`MagUninitialize()`** at neutral `>= 6450K` to preserve native DWM MPO / DirectFlip / VRR behavior during daytime and gaming.
   - Hardware **DDC/CI (`VCP 0x10`) EEPROM wear guard** (`>= 450 ms` debounce, `>= 2%` deadband, transient retry) and clear diagnostic hints.
-  - Zero-admin `asInvoker` execution, single-instance Win32 mutex, `--background` & `--version` CLI support, `%LOCALAPPDATA%\CircadianDesk\` clean storage, and MSIX Store manifest compliance.
+  - Zero-admin `asInvoker` execution, single-instance Win32 mutex, `--background` & `--version` CLI support, `%LOCALAPPDATA%\CircadianDesk\` clean storage, and MSIX Store manifest compliance with live Startup Apps status sync.
 - **UX & Local Integrations**
-  - Mandatory untouched first-run setup gate (`AWAITING_SETUP`), zero-scroll 1320px Braun Bento local cockpit (`127.0.0.1:8765`), single-click zero-chevron time popover, **Interactive 24-Hour SVG Curve Scrubber**, 1-click Windows Settings shortcuts (`Night Light`, `Color Filters`, `Startup Apps`), live System Tray hover tooltip, global hotkeys (`Ctrl+Alt+P`, `Ctrl+Alt+M`), and offline 7-day SVG compliance report.
+  - Mandatory untouched first-run setup gate (`AWAITING_SETUP`), zero-scroll 1320px Braun Bento local cockpit (`127.0.0.1:8765`), single-click zero-chevron time popover, physically calibrated Planckian `2200K–6500K` CCT track, **Interactive 24-Hour SVG Curve Scrubber**, calm dismissible & auto-vanishing MSIX Startup Apps banner, 1-click Windows Settings shortcuts (`Night Light`, `Color Filters`, `Startup Apps`), live System Tray hover tooltip, global hotkeys (`Ctrl+Alt+P`, `Ctrl+Alt+M`), and offline 7-day SVG compliance report.
   - Optional local LAN smart-light sync: **Philips Hue (CLIP v2)**, **WiZ (UDP 38899)**, and **Home Assistant (MQTT auto-discovery)**.
 
 ---
 
 ## Distribution Milestones (`v1.0.x`)
 
-- [ ] **Microsoft Store MSIX (`$0`)** — Microsoft-signed zero-SmartScreen package + automatic `winget install <StoreID> --source msstore`.
-- [ ] **WinGet Community Manifest (`winget-pkgs`, Schema `1.28.0`)** — Portable ZIP installer pointing at reproducible GitHub Actions releases.
-- [ ] **Scoop Distribution** — Day-1 custom bucket (`cagriaksoy191-oss/scoop-circadiandesk`) followed by `ScoopInstaller/Extras` once community eligibility thresholds (`>= 100` stars / `>= 50` forks) are met.
+- [x] **Microsoft Store MSIX (`$0` · Live: [`9NM27LBC38HN`](https://apps.microsoft.com/detail/9NM27LBC38HN))** — Microsoft-signed zero-SmartScreen package + automatic `winget install 9NM27LBC38HN --source msstore`.
+- [x] **Custom Scoop Bucket (Live)** — `scoop bucket add circadiandesk https://github.com/cagriaksoy191-oss/scoop-circadiandesk && scoop install circadiandesk` (followed by `ScoopInstaller/Extras` once community thresholds `>= 100` stars / `>= 50` forks are met).
+- [ ] **WinGet Community Manifest (`winget-pkgs`, Schema `1.10.0`)** — Manifests validated locally (`prototype/packaging/winget/`); optional community PR for Portable ZIP alongside live Store `winget --source msstore`.
 - [ ] **SignPath Foundation OSS Authenticode Signing (`$0`)** — Automated HSM signing of Portable ZIP releases directly from `.github/workflows/release.yml` (see [`CODE_SIGNING_POLICY.md`](CODE_SIGNING_POLICY.md)).
 
 ---

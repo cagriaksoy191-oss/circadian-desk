@@ -1,6 +1,6 @@
 # Circadian Desk — System Architecture
 
-**Version:** `1.0.1` · **License:** MIT · **Runtime:** 100% Python 3.10+ Standard Library (`0` external runtime dependencies; `pyserial` optional only for USB optical hardware)
+**Version:** `1.0.2` · **License:** MIT · **Runtime:** 100% Python 3.10+ Standard Library (`0` external runtime dependencies; `pyserial` optional only for USB optical hardware)
 
 Circadian Desk is a local-first Windows 10/11 display comfort and local smart-light orchestrator. It binds strictly to `127.0.0.1` loopback, performs zero outbound internet requests, never captures screen pixels or window titles, and restores every display parameter deterministically on pause, HDR activation, sleep, or exit.
 
@@ -17,7 +17,7 @@ Circadian Desk is a local-first Windows 10/11 display comfort and local smart-li
 ├── CODE_SIGNING_POLICY.md         # MSIX, CI-only build provenance & SignPath policy
 ├── docs/
 │   ├── ARCHITECTURE.md            # This document
-│   ├── DECISIONS.md               # ADRs (ADR-001..ADR-012) & rejected anti-patterns
+│   ├── DECISIONS.md               # ADRs (ADR-001..ADR-013) & rejected anti-patterns
 │   ├── TESTING.md                 # Test, syntax, screenshot & packaging verification guide
 │   └── screenshots/               # 2x HiDPI showcase PNGs generated via headless Edge/Chrome
 ├── landing/                       # Zero-build static GitHub Pages site (index.html, styles.css, app.js)
@@ -49,7 +49,7 @@ Circadian Desk is a local-first Windows 10/11 display comfort and local smart-li
     ├── firmware/
     │   └── pico_as7343.py         # MicroPython RP2350A + OLGA-8 (AS7341/AS7343/TCS3448) 100 ms mains-null firmware
     ├── packaging/
-    │   ├── msix/                  # AppxManifest.xml (1.0.1.0, runFullTrust, startupTask) & Store guide
+    │   ├── msix/                  # AppxManifest.xml (1.0.2.0, runFullTrust, startupTask) & Store guide
     │   └── winget/                # WinGet manifests (CircadianDesk.CircadianDesk)
     ├── scripts/
     │   └── capture_screenshots.py # Automated headless 2x HiDPI screenshot capture (zero display mutation)
@@ -147,6 +147,6 @@ The local server binds exclusively to `127.0.0.1` (default port `8765`, auto-fal
 
 ## 6. Build, CI/CD & Distribution Pipeline
 
-- **Release CI (`.github/workflows/release.yml`):** Runs on `windows-latest` using official `python.org` PSF-signed x64 CPython (`actions/setup-python@v5`, verified via `Get-AuthenticodeSignature`), builds `--onedir --noupx` PyInstaller output with embedded `asInvoker` + `PerMonitorV2` Win32 manifest and PE version info (`1.0.1.0`), generates transparent Braun PNG MSIX assets (`< 204,800 B`), runs `makepri.exe` + `makeappx.exe` to produce the Store `.msix`, runs non-display GUI smoke checks (`--version`, `--simulate --light none`), emits `SHA256SUMS.txt` + SLSA build provenance (`actions/attest-build-provenance@v2`), and supports conditional SignPath Foundation OSS signing (`signpath/github-action-submit-signing-request@v3`).
+- **Release CI (`.github/workflows/release.yml`):** Runs on `windows-latest` using official `python.org` PSF-signed x64 CPython (`actions/setup-python@v5`, verified via `Get-AuthenticodeSignature`), builds `--onedir --noupx` PyInstaller output with embedded `asInvoker` + `PerMonitorV2` Win32 manifest and PE version info (`1.0.2.0`), generates transparent Braun PNG MSIX assets (`< 204,800 B`), runs `makepri.exe` + `makeappx.exe` to produce the Store `.msix`, runs non-display GUI smoke checks (`--version`, `--simulate --light none`), emits `SHA256SUMS.txt` + SLSA build provenance (`actions/attest-build-provenance@v2`), and supports conditional SignPath Foundation OSS signing (`signpath/github-action-submit-signing-request@v3`).
 - **Landing Site CI (`.github/workflows/pages.yml`):** Publishes `landing/` cleanly to GitHub Pages.
 - **Distribution Channels:** Microsoft Store (`9NM27LBC38HN`, auto-signed MSIX + `winget --source msstore`), GitHub Releases Portable ZIP, WinGet community manifests (`prototype/packaging/winget/`), and Scoop bucket (`cagriaksoy191-oss/scoop-circadiandesk`).

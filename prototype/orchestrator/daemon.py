@@ -75,7 +75,7 @@ from spectral.photobiology import (
 
 logger = logging.getLogger("orchestrator")
 
-APP_VERSION: str = "1.0.1"
+APP_VERSION: str = "1.0.2"
 SINGLE_INSTANCE_MUTEX_NAME: str = "Local\\CircadianDesk_SingleInstance_v1"
 APP_LOG_MAX_BYTES: int = 2 * 1024 * 1024  # 2 MB cap (Guardrail G3)
 
@@ -1534,16 +1534,35 @@ def _filter_supported_kwargs(fn: Callable[..., Any], kwargs: dict[str, Any]) -> 
     return {k: v for k, v in kwargs.items() if k in params}
 
 
-def _estimate_screen_nits(pct: int, max_nits: float, gamma: float) -> float:
+def _estimate_screen_nits(
+    pct: int,
+    max_nits: float,
+    gamma: float,
+    *,
+    cct_k: float | None = None,
+    panel_type: str = "wled_ips",
+    compensate_lut: bool = False,
+) -> float:
+    base_nits: float | None = None
     fn = getattr(photobiology, "backlight_pct_to_nits", None)
     if callable(fn):
         try:
-            return round(float(fn(pct=pct, max_nits=max_nits, gamma=gamma)), 1)
+            base_nits = float(fn(pct=pct, max_nits=max_nits, gamma=gamma))
         except Exception:
-            pass
-    min_n = max(15.0, 0.06 * max_nits)
-    ratio = max(0.0, min(100.0, float(pct))) / 100.0
-    return round(min_n + (max_nits - min_n) * (ratio ** max(0.5, gamma)), 1)
+            base_nits = None
+    if base_nits is None:
+        min_n = max(15.0, 0.06 * max_nits)
+        ratio = max(0.0, min(100.0, float(pct))) / 100.0
+        base_nits = min_n + (max_nits - min_n) * (ratio ** max(0.5, gamma))
+    if compensate_lut and cct_k is not None:
+        ylut_fn = getattr(photobiology, "estimate_lut_luminance_retention", None)
+        if callable(ylut_fn):
+            try:
+                y_lut = max(0.30, float(ylut_fn(float(cct_k), panel_type)))
+                base_nits *= y_lut
+            except Exception:
+                pass
+    return round(base_nits, 1)
 
 
 def _wait_for_next_tick(
@@ -1847,9 +1866,23 @@ def main(
     cached_dark_mode: bool | None = None
     last_conflict_poll_s: float = -1e9
     skip_live_conflict_poll = bool(args.simulate and not args.monitor)
+    should_poll_live_autostart = bool(
+        sys.platform == "win32"
+        and args.config is not None
+        and (not args.simulate)
+        and (args.ticks <= 0)
+    )
+    initial_start_with_windows = bool(getattr(args, "start_with_windows", False))
+    if should_poll_live_autostart:
+        try:
+            initial_start_with_windows = bool(get_windows_autostart_enabled())
+        except Exception:
+            pass
+    cached_start_with_windows: bool = bool(initial_start_with_windows)
+    prev_autostart = bool(initial_start_with_windows)
 
     def _poll_live_conflicts(force: bool = False) -> dict[str, Any]:
-        nonlocal cached_conflicts, cached_dark_mode, last_conflict_poll_s
+        nonlocal cached_conflicts, cached_dark_mode, cached_start_with_windows, prev_autostart, last_conflict_poll_s
         if skip_live_conflict_poll:
             return cached_conflicts
         now_mono = time.monotonic()
@@ -1866,6 +1899,13 @@ def main(
             cached_dark_mode = detect_windows_dark_mode()
         except Exception:
             pass
+        if should_poll_live_autostart:
+            try:
+                live_auto = bool(get_windows_autostart_enabled())
+                cached_start_with_windows = live_auto
+                prev_autostart = live_auto
+            except Exception:
+                pass
         return cached_conflicts
 
     initial_conflicts = (
@@ -1874,19 +1914,6 @@ def main(
         else dict(default_conflicts)
     )
 
-    initial_start_with_windows = bool(getattr(args, "start_with_windows", False))
-    if (
-        sys.platform == "win32"
-        and args.config is not None
-        and (not args.simulate)
-        and (args.ticks <= 0)
-    ):
-        try:
-            initial_start_with_windows = bool(get_windows_autostart_enabled())
-        except Exception:
-            pass
-
-    prev_autostart = bool(initial_start_with_windows)
     live_panel_pref: list[str] = [str(getattr(args, "panel_type", "auto") or "auto")]
     stop_event = threading.Event()
     web_server: LocalWebUIServer | None = None
@@ -1903,7 +1930,7 @@ def main(
         return norm_fn(pref) if callable(norm_fn) else pref
 
     def _persist_ui_settings(updated: dict[str, Any]) -> None:
-        nonlocal prev_autostart
+        nonlocal prev_autostart, cached_start_with_windows
         if "panel_type" in updated:
             live_panel_pref[0] = str(updated["panel_type"] or "auto")
         if app_watcher is not None:
@@ -1919,6 +1946,7 @@ def main(
             desired_autostart = bool(updated["start_with_windows"])
             if desired_autostart != prev_autostart:
                 prev_autostart = desired_autostart
+                cached_start_with_windows = desired_autostart
                 if not packaged_msix:
                     try:
                         set_windows_autostart_enabled(desired_autostart)
@@ -2303,7 +2331,12 @@ def main(
                             action.monitor_brightness_pct = manual_bri
                             action.monitor_cct_k = manual_cct
                             target_screen_nits = _estimate_screen_nits(
-                                manual_bri, live_max_nits, backlight_gamma
+                                manual_bri,
+                                live_max_nits,
+                                backlight_gamma,
+                                cct_k=float(manual_cct),
+                                panel_type=eff_panel_type,
+                                compensate_lut=True,
                             )
                             transition_label = "manual_override"
                         elif movie_active:
@@ -2423,6 +2456,9 @@ def main(
                             "active_day_key": active_day_key,
                             "social_jetlag_hours": social_jetlag_h,
                             "live_conflicts": live_conflicts,
+                            "start_with_windows": (
+                                cached_start_with_windows if should_poll_live_autostart else None
+                            ),
                             "backlight_gamma": backlight_gamma,
                         },
                     )
@@ -2609,7 +2645,12 @@ def main(
 
                 live_conflicts = _poll_live_conflicts()
                 est_screen_nits = _estimate_screen_nits(
-                    int(action.monitor_brightness_pct), live_max_nits, backlight_gamma
+                    int(action.monitor_brightness_pct),
+                    live_max_nits,
+                    backlight_gamma,
+                    cct_k=float(action.monitor_cct_k) if manual_on else None,
+                    panel_type=_resolve_effective_panel_type(),
+                    compensate_lut=bool(manual_on),
                 )
                 ui_state.update_snapshot(
                     mode=mode_tag,
@@ -2647,6 +2688,9 @@ def main(
                     active_day_key=active_day_key,
                     social_jetlag_hours=social_jetlag_h,
                     live_conflicts=live_conflicts,
+                    start_with_windows=(
+                        cached_start_with_windows if should_poll_live_autostart else None
+                    ),
                     backlight_gamma=backlight_gamma,
                 )
                 _update_tray_tooltip(

@@ -341,13 +341,18 @@ def parse_edid_physical_and_gamut(
 
 
 def parse_cta861_max_nits(edid_bytes: bytes) -> tuple[float, float] | None:
-    """Parse hardware peak & min luminance (nits) from CTA-861.3 HDR Static Metadata block (`0x06`).
+    """Parse sustained full-frame / peak & min luminance (nits) from CTA-861.3 HDR Static Metadata (`0x06`).
 
     Accepts either a single 128-byte CTA-861 extension block (`tag == 0x02`) or a full
     multi-block EDID byte stream. Applies exact CTA-861.3 equations:
-      L_max = 50 * 2^(CV_max / 32)
-      L_min = L_max * (CV_min / 255)^2 / 100
-    Returns `(max_nits, min_nits)` or `None` if no valid HDR Static Metadata block is present.
+      L_max_peak       = 50 * 2^(CV_max / 32)             # byte 4 (2-10% HDR window peak)
+      L_max_full_frame = 50 * 2^(CV_max_full_frame / 32)  # byte 5 (sustained 100% SDR/full-field peak)
+      L_min            = L_ref * (CV_min / 255)^2 / 100   # byte 6
+
+    Prefers `L_max_full_frame` (byte 5) when valid (`100..1000 nits`) so desktop QD-OLED / WOLED
+    monitors reporting `1000 nits` HDR 2% window peaks in byte 4 map SDR daylight brightness against
+    their true sustained full-screen luminance (~250 nits) rather than over-dimming. Falls back to
+    byte 4 (`CV_max`) cleanly whenever byte 5 is absent or `0`.
     """
     if not isinstance(edid_bytes, (bytes, bytearray)) or len(edid_bytes) < 128:
         return None
@@ -376,15 +381,28 @@ def parse_cta861_max_nits(edid_bytes: bytes) -> tuple[float, float] | None:
                 break
             if tag_code == 7 and length >= 4 and block[pos + 1] == 0x06:
                 cv_max = int(block[pos + 4])
-                if cv_max > 0:
-                    max_nits = round(50.0 * (2.0 ** (cv_max / 32.0)), 1)
-                    if 100.0 <= max_nits <= 10000.0:
-                        if length >= 6 and int(block[pos + 6]) > 0:
-                            cv_min = int(block[pos + 6])
-                            min_nits = round(max_nits * ((cv_min / 255.0) ** 2) / 100.0, 3)
-                        else:
-                            min_nits = round(max(0.1, max_nits * 0.001), 3)
-                        return (max_nits, min_nits)
+                hdr_max_nits = (
+                    round(50.0 * (2.0 ** (cv_max / 32.0)), 1) if cv_max > 0 else 0.0
+                )
+                cv_ff = int(block[pos + 5]) if length >= 5 else 0
+                ff_nits = (
+                    round(50.0 * (2.0 ** (cv_ff / 32.0)), 1) if cv_ff > 0 else 0.0
+                )
+
+                effective_max_nits = 0.0
+                if 100.0 <= ff_nits <= 1000.0:
+                    effective_max_nits = ff_nits
+                elif 100.0 <= hdr_max_nits <= 10000.0:
+                    effective_max_nits = hdr_max_nits
+
+                if effective_max_nits > 0.0:
+                    min_ref_nits = hdr_max_nits if hdr_max_nits >= 100.0 else effective_max_nits
+                    if length >= 6 and int(block[pos + 6]) > 0:
+                        cv_min = int(block[pos + 6])
+                        min_nits = round(min_ref_nits * ((cv_min / 255.0) ** 2) / 100.0, 3)
+                    else:
+                        min_nits = round(max(0.1, effective_max_nits * 0.001), 3)
+                    return (effective_max_nits, min_nits)
             pos = end
     return None
 
@@ -1028,7 +1046,7 @@ def get_msix_startup_state(
     task_id: str = "CircadianDeskStartup",
     pfn: str | None = None,
 ) -> int | None:
-    """Read MSIX `windows.startupTask` state read-only (`2` = Enabled, `0`/`1`/`3` = Disabled)."""
+    """Read MSIX `windows.startupTask` state read-only (`2`/`4` = Enabled, `0`/`1`/`3` = Disabled)."""
     if sys.platform != "win32":
         return None
     family = pfn if pfn is not None else get_msix_package_family_name()
@@ -1066,11 +1084,11 @@ def open_windows_settings_uri(target: str) -> tuple[bool, str]:
 
 
 def get_windows_autostart_enabled() -> bool:
-    """Return True if Circadian Desk startup is enabled (MSIX StartupTask or HKCU Run)."""
+    """Return True if Circadian Desk startup is enabled (MSIX StartupTask `2`/`4` or HKCU Run)."""
     if sys.platform != "win32":
         return False
     if is_packaged_msix():
-        return get_msix_startup_state() == 2
+        return get_msix_startup_state() in (2, 4)
     try:
         import winreg
 

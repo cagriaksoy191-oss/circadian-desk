@@ -6,7 +6,7 @@ labels: enhancement
 ---
 
 ## Which area does this relate to?
-*(Check [`ROADMAP.md`](../../ROADMAP.md) to see if it is already planned for `v1.1`)*
+*(Current release: `v1.0.2` — check [`ROADMAP.md`](../../ROADMAP.md) to see if it is already planned for `v1.1`)*
 - [ ] Windows HDR-compatible warmth (`MHC2 ICC v4`)
 - [ ] Experimental HDR SDR-white brightness slider
 - [ ] Laptop Fn-brightness key sync / Ambient Light Sensor

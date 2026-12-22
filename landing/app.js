@@ -637,7 +637,148 @@
   }
 
   /* ------------------------------------------------------------------------
-     4. Accessible Dialog Modals (Explainer Lightbox & DIY Preview)
+     4. Zero-Login User Feedback Form (Reuses Web3Forms Access Key)
+     ------------------------------------------------------------------------ */
+
+  function initFeedbackForm() {
+    const form = document.getElementById('feedback-form');
+    const errorEl = document.getElementById('feedback-error');
+    const submitBtn = document.getElementById('feedback-submit-btn');
+    const successEl = document.getElementById('feedback-success');
+    const successDetail = document.getElementById('feedback-success-detail');
+    const resetBtn = document.getElementById('feedback-reset-btn');
+
+    if (!form) return;
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      errorEl.hidden = true;
+
+      const gotchaInput = document.getElementById('fb-gotcha');
+      if (gotchaInput && gotchaInput.value.trim() !== '') {
+        // Silently ignore automated spam-bot submissions
+        form.hidden = true;
+        successEl.hidden = false;
+        return;
+      }
+
+      const typeEl = document.getElementById('fb-type');
+      const setupEl = document.getElementById('fb-setup');
+      const messageEl = document.getElementById('fb-message');
+      const emailEl = document.getElementById('fb-email');
+
+      const message = messageEl.value.trim();
+      if (!message || message.length < 5) {
+        errorEl.textContent = 'Please add a short note (at least a few words) so I know what happened or what you want to see in v1.1.';
+        errorEl.hidden = false;
+        messageEl.focus();
+        return;
+      }
+
+      const replyEmail = emailEl.value.trim();
+      if (replyEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyEmail)) {
+        errorEl.textContent = 'That reply email looks incomplete. Fix it or leave it blank to send anonymously.';
+        errorEl.hidden = false;
+        emailEl.focus();
+        return;
+      }
+
+      const payload = {
+        feedback_type: typeEl ? typeEl.value : 'General Feedback',
+        setup: setupEl && setupEl.value.trim() ? setupEl.value.trim() : 'Not specified',
+        message,
+        reply_email: replyEmail || 'None (anonymous)',
+        submitted_at: new Date().toISOString(),
+        source: window.location.hostname || 'local-preview'
+      };
+
+      submitBtn.disabled = true;
+      const originalBtnLabel = submitBtn.textContent;
+      submitBtn.textContent = 'Sending…';
+
+      try {
+        if (CONFIG.formEndpoint) {
+          const isWeb3Forms = Boolean(CONFIG.web3FormsAccessKey) || CONFIG.formEndpoint.includes('web3forms.com');
+          const bodyData = isWeb3Forms
+            ? {
+                access_key: CONFIG.web3FormsAccessKey,
+                subject: `Circadian Desk Feedback — ${payload.feedback_type}`,
+                from_name: 'Circadian Desk Feedback',
+                botcheck: false,
+                ...(replyEmail ? { replyto: replyEmail } : {}),
+                ...payload
+              }
+            : {
+                _subject: `Circadian Desk Feedback — ${payload.feedback_type}`,
+                ...(replyEmail ? { _replyto: replyEmail } : {}),
+                ...payload
+              };
+
+          const res = await fetch(CONFIG.formEndpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json'
+            },
+            body: JSON.stringify(bodyData)
+          });
+
+          let resJson = null;
+          try {
+            resJson = await res.json();
+          } catch (_parseErr) {
+            resJson = null;
+          }
+
+          if (!res.ok || (resJson && resJson.success === false)) {
+            let serverMsg = `Submission error (${res.status})`;
+            if (resJson && typeof resJson.message === 'string' && resJson.message.trim()) {
+              serverMsg = resJson.message.trim();
+            } else if (resJson && typeof resJson.error === 'string' && resJson.error.trim()) {
+              serverMsg = resJson.error.trim();
+            } else if (resJson && Array.isArray(resJson.errors) && resJson.errors[0] && resJson.errors[0].message) {
+              serverMsg = resJson.errors[0].message;
+            }
+            throw new Error(serverMsg);
+          }
+        } else {
+          try {
+            const existing = JSON.parse(window.localStorage.getItem('circadian_feedback_notes') || '[]');
+            existing.push(payload);
+            window.localStorage.setItem('circadian_feedback_notes', JSON.stringify(existing));
+          } catch (_err) {
+            // Ignore restricted storage contexts
+          }
+        }
+
+        const replyNote = replyEmail
+          ? ` I'll reply to ${replyEmail} once I look into it.`
+          : ' (Sent anonymously — zero account or email needed.)';
+        successDetail.textContent = `Logged "${payload.feedback_type}" directly to my inbox.${replyNote}`;
+
+        form.reset();
+        form.hidden = true;
+        successEl.hidden = false;
+      } catch (_err) {
+        errorEl.textContent =
+          'Could not send right now. Please check your connection and try again — or drop it on GitHub Discussions.';
+        errorEl.hidden = false;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalBtnLabel;
+      }
+    });
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        successEl.hidden = true;
+        form.hidden = false;
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     5. Accessible Dialog Modals (Explainer Lightbox & DIY Preview)
      ------------------------------------------------------------------------ */
 
   function initModals() {
@@ -669,6 +810,7 @@
     initSimulator();
     initDemoVideoSlot();
     initFunnel();
+    initFeedbackForm();
     initModals();
   });
 })();

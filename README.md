@@ -12,7 +12,7 @@
 [![License](https://img.shields.io/badge/license-MIT-d97706?style=flat-square)](LICENSE)
 [![Network](https://img.shields.io/badge/outbound%20network-0%20requests-15803d?style=flat-square)](#permissions-win32-apis--network-declaration)
 
-[Microsoft Store (Live)](https://apps.microsoft.com/detail/9NM27LBC38HN) &middot; [Live Simulator & Website](https://cagriaksoy191-oss.github.io/circadian-desk/) &middot; [Quick Start](#quick-start) &middot; [Features](#what-makes-circadian-desk-different) &middot; [Permissions & Privacy](#permissions-win32-apis--network-declaration) &middot; [Smart Bulbs & Reports](#optional-local-smart-bulbs--7-day-reports) &middot; [Roadmap](ROADMAP.md)
+[Microsoft Store (Live)](https://apps.microsoft.com/detail/9NM27LBC38HN) &middot; [Live Simulator & Website](https://cagriaksoy191-oss.github.io/circadian-desk/) &middot; [Quick Start](#quick-start) &middot; [Features](#what-makes-circadian-desk-different) &middot; [Permissions & Privacy](#permissions-win32-apis--network-declaration) &middot; [Feedback (No Login)](https://cagriaksoy191-oss.github.io/circadian-desk/feedback.html) &middot; [Discussions](https://github.com/cagriaksoy191-oss/circadian-desk/discussions) &middot; [Roadmap](ROADMAP.md)
 
 </div>
 
@@ -192,6 +192,15 @@ cd prototype
 # Refresh all README screenshots after any UI change (hardware-free 2x HiDPI):
 .\.venv\Scripts\python.exe scripts\capture_screenshots.py
 ```
+
+---
+
+## Feedback & Monitor Compatibility Reports
+
+Circadian Desk is built solo and shaped directly by real desk setups — every bug report, weird EDID/DDC quirk, and `v1.1` vote goes straight to the maintainer:
+
+- **No GitHub account? (10-second form):** [Send Feedback or Report a Monitor Issue](https://cagriaksoy191-oss.github.io/circadian-desk/feedback.html) *(optional email only if you want a reply when fixed)*
+- **Prefer public threads?** Join [GitHub Discussions](https://github.com/cagriaksoy191-oss/circadian-desk/discussions) for setup Q&A and `v1.1` ideas, or file a [Bug Report / Feature Request](https://github.com/cagriaksoy191-oss/circadian-desk/issues/new/choose) *(include your monitor model, Windows build, and HDR/dock setup so fixes land fast)*.
 
 ---
 

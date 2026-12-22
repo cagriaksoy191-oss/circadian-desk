@@ -160,14 +160,15 @@ code {
 .site-nav {
   display: flex;
   align-items: center;
-  gap: 1.75rem;
+  gap: 1.25rem;
 }
 
 .site-nav a {
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 500;
   color: var(--ink-secondary);
   text-decoration: none;
+  white-space: nowrap;
   transition: color var(--transition-fast);
 }
 
@@ -1319,7 +1320,8 @@ h4 {
 }
 
 .field-group input,
-.field-group select {
+.field-group select,
+.field-group textarea {
   width: 100%;
   font-family: var(--font-body);
   font-size: 0.93rem;
@@ -1330,11 +1332,31 @@ h4 {
   border-radius: var(--radius-sm);
 }
 
+.field-group textarea {
+  resize: vertical;
+  min-height: 120px;
+  line-height: 1.5;
+}
+
 .field-group input:focus,
-.field-group select:focus {
+.field-group select:focus,
+.field-group textarea:focus {
   border-color: var(--amber);
   outline: none;
   box-shadow: 0 0 0 3px rgba(194, 107, 40, 0.14);
+}
+
+.label-optional {
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  text-transform: none;
+  color: var(--ink-muted);
+}
+
+.field-hint {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
 }
 
 .field-fieldset {
@@ -1495,6 +1517,36 @@ h4 {
 }
 
 /* ==========================================================================
+   Section 6: Zero-Login User Feedback & Feature Requests
+   ========================================================================== */
+
+.feedback-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.75fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.feedback-primary {
+  border-top: 4px solid var(--amber);
+}
+
+.feedback-primary .card-top h3,
+.feedback-aside .card-top h3 {
+  margin-bottom: 0.55rem;
+}
+
+.feedback-aside {
+  background: var(--bg-stone);
+}
+
+.feedback-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+/* ==========================================================================
    Footer & Modals
    ========================================================================== */
 
@@ -1592,12 +1644,23 @@ h4 {
    Responsive Breakpoints & Motion Safety
    ========================================================================== */
 
+@media (max-width: 1080px) {
+  .site-nav {
+    gap: 0.95rem;
+  }
+
+  .site-nav a {
+    font-size: 0.82rem;
+  }
+}
+
 @media (max-width: 980px) {
   .hero-top,
   .section-head,
   .instrument-body,
   .hardware-layout,
   .funnel-grid,
+  .feedback-grid,
   .spec-grid,
   .footer-inner {
     grid-template-columns: 1fr;

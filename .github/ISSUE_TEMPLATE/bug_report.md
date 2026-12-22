@@ -6,7 +6,7 @@ labels: bug
 ---
 
 ## Environment
-- **Circadian Desk version** (`CircadianDesk.exe --version`): `1.0.0`
+- **Circadian Desk version** (`CircadianDesk.exe --version`): `1.0.2`
 - **Install method**: Microsoft Store MSIX / Portable ZIP / Scoop / Python Source
 - **Windows version & build** (`winver`, e.g. Windows 11 25H2 Build 26200):
 - **Monitor / Panel model & type**: (e.g. Laptop W-LED IPS / External QD-OLED / Dual-monitor)

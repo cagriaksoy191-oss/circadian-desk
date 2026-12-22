@@ -30,6 +30,7 @@
         <a href="#physics">Optical Proof</a>
         <a href="#hardware">Hardware</a>
         <a href="#reserve">Pre-Launch</a>
+        <a href="#feedback">Feedback</a>
         <a href="https://apps.microsoft.com/detail/9NM27LBC38HN" target="_blank" rel="noopener noreferrer">Microsoft Store</a>
         <a href="https://github.com/cagriaksoy191-oss/circadian-desk" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
@@ -51,7 +52,7 @@
             </p>
             <div class="hero-actions">
               <a href="https://apps.microsoft.com/detail/9NM27LBC38HN" class="btn btn-primary" target="_blank" rel="noopener noreferrer">Get on Microsoft Store ($0 · Recommended)</a>
-              <a href="https://github.com/cagriaksoy191-oss/circadian-desk/releases/latest" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">Portable ZIP v1.0.1 (GitHub)</a>
+              <a href="https://github.com/cagriaksoy191-oss/circadian-desk/releases/latest" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">Portable ZIP v1.0.2 (GitHub)</a>
               <a href="#simulator" class="btn btn-outline">Test Live m-EDI Simulator</a>
             </div>
             <p class="compat-line">
@@ -601,6 +602,151 @@
         </div>
       </div>
     </section>
+    <!-- SECTION 6: ZERO-LOGIN USER FEEDBACK & FEATURE REQUESTS -->
+    <section id="feedback" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">NO-LOGIN FEEDBACK · DIRECT TO BUILDER</p>
+            <h2>Help Shape Circadian Desk v1.1</h2>
+          </div>
+          <p class="section-intro">
+            Built solo &amp; shaped by real users. No GitHub account needed &mdash; tell me what broke on your monitor, what felt off in your first 5 minutes, or what you want in v1.1. I read every single message.
+          </p>
+        </div>
+
+        <div class="feedback-grid">
+          <div class="funnel-card feedback-primary">
+            <div class="card-top">
+              <span class="eyebrow">SEND A NOTE &middot; ZERO ACCOUNT &middot; ZERO TRACKING</span>
+              <h3>Report a Display Quirk or Suggest a Feature</h3>
+              <p class="card-desc">
+                Takes ~10 seconds. Messages go straight to the maintainer&rsquo;s inbox &mdash; Circadian Desk itself has zero telemetry or built-in phone-home reporting.
+              </p>
+            </div>
+
+            <form id="feedback-form" class="qual-form" novalidate>
+              <!-- Anti-spam honeypot for Web3Forms (invisible to humans) -->
+              <input
+                type="text"
+                name="_gotcha"
+                id="fb-gotcha"
+                tabindex="-1"
+                autocomplete="off"
+                aria-hidden="true"
+                style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"
+              >
+
+              <div class="field-row">
+                <div class="field-group">
+                  <label for="fb-type">Feedback Type</label>
+                  <select id="fb-type" name="feedback_type" required>
+                    <option value="Bug / Display Quirk">Bug / Display Quirk</option>
+                    <option value="Feature Request / v1.1 Vote">Feature Request / v1.1 Vote</option>
+                    <option value="Monitor / OLED Compatibility Report">Monitor / OLED Compatibility Report</option>
+                    <option value="General Feedback">General Feedback</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label for="fb-setup">Your Setup <span class="label-optional">(Optional)</span></label>
+                  <input
+                    id="fb-setup"
+                    name="setup"
+                    type="text"
+                    placeholder="e.g., AW3225QF · Win11 24H2 · USB-C"
+                  >
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="fb-message">Message <span aria-hidden="true">*</span></label>
+                <textarea
+                  id="fb-message"
+                  name="message"
+                  rows="5"
+                  placeholder="What broke, felt too warm/dim, or worked surprisingly well? Specific monitor models, docks, and HDR/VRR setups are gold."
+                  required
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label for="fb-email">Reply Email <span class="label-optional">(Optional)</span></label>
+                <input
+                  id="fb-email"
+                  name="reply_email"
+                  type="email"
+                  autocomplete="email"
+                  placeholder="you@domain.com"
+                >
+                <span class="field-hint">Only if you want a personal reply when fixed.</span>
+              </div>
+
+              <p id="feedback-error" class="form-error" role="alert" hidden></p>
+
+              <div class="form-actions">
+                <button type="submit" id="feedback-submit-btn" class="btn btn-primary btn-full">
+                  Send Feedback to Builder
+                </button>
+              </div>
+
+              <p class="form-footnote">
+                No mailing list sign-up, no cookies, no analytics. Your note is used strictly to fix bugs and prioritize visual-comfort improvements in Circadian Desk.
+              </p>
+            </form>
+
+            <div id="feedback-success" class="form-success" role="status" aria-live="polite" hidden>
+              <span class="mono-badge badge-amber">SENT</span>
+              <h3>Thanks &mdash; your note landed in my inbox.</h3>
+              <p id="feedback-success-detail">
+                I read every message personally. If you left an optional reply email, I&rsquo;ll follow up directly once I look into it.
+              </p>
+              <button type="button" id="feedback-reset-btn" class="btn btn-outline btn-sm">Send Another Note</button>
+            </div>
+          </div>
+
+          <aside class="funnel-card funnel-secondary feedback-aside" aria-label="Public GitHub feedback channels">
+            <div class="card-top">
+              <span class="eyebrow">DEVELOPERS &amp; PUBLIC THREADS</span>
+              <h3>Prefer Discussing in the Open?</h3>
+              <p class="card-desc">
+                Search existing reports, vote on v1.1 ideas, or inspect the pure-stdlib Windows source directly on GitHub.
+              </p>
+            </div>
+
+            <ul class="kit-list">
+              <li>
+                <strong>Most Useful Monitor Details</strong>
+                <span>Display model, HDR/ACM toggle state, whether DDC/CI works over your USB-C dock/KVM, and what felt off in your first evening ramp.</span>
+              </li>
+              <li>
+                <strong>Visual-Comfort Scope</strong>
+                <span>Circadian Desk is a local optical visual-comfort utility (not a medical device). Every report goes toward rock-solid display behavior &amp; zero friction.</span>
+              </li>
+            </ul>
+
+            <div class="feedback-links">
+              <a
+                href="https://github.com/cagriaksoy191-oss/circadian-desk/discussions"
+                class="btn btn-secondary btn-full"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub Discussions (Ideas &amp; Q&amp;A) &rarr;
+              </a>
+              <a
+                href="https://github.com/cagriaksoy191-oss/circadian-desk/issues"
+                class="btn btn-outline btn-full"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub Issues (Public Bug Tracker) &rarr;
+              </a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -610,6 +756,8 @@
         <p>Eye-Level Spectral Light Orchestrator · Wired USB-C · 100% Local · Zero Tracking Cookies</p>
         <p style="margin-top: 8px; font-size: 0.85rem;">
           <a href="https://apps.microsoft.com/detail/9NM27LBC38HN" target="_blank" rel="noopener noreferrer">Microsoft Store (9NM27LBC38HN)</a> &middot;
+          <a href="#feedback">Feedback</a> &middot;
+          <a href="https://github.com/cagriaksoy191-oss/circadian-desk/discussions" target="_blank" rel="noopener noreferrer">Discussions</a> &middot;
           <a href="https://github.com/cagriaksoy191-oss/circadian-desk" target="_blank" rel="noopener noreferrer">GitHub (MIT)</a> &middot;
           <a href="https://github.com/cagriaksoy191-oss/circadian-desk/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy Policy</a> &middot;
           <a href="https://github.com/cagriaksoy191-oss/circadian-desk/blob/main/CODE_SIGNING_POLICY.md" target="_blank" rel="noopener noreferrer">Code Signing Policy</a> &middot;

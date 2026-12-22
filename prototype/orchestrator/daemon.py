@@ -27,6 +27,7 @@ from contextlib import ExitStack
 import inspect
 import logging
 import os
+import platform
 import sys
 import threading
 import time
@@ -75,7 +76,10 @@ from spectral.photobiology import (
 
 logger = logging.getLogger("orchestrator")
 
-APP_VERSION: str = "1.0.2"
+APP_VERSION: str = "1.0.3"
+MAX_ACTIVE_USAGE_DAYS: int = 30
+REVIEW_MIN_ACTIVE_DAYS: int = 7
+REVIEW_MIN_TRANSITIONS: int = 10
 SINGLE_INSTANCE_MUTEX_NAME: str = "Local\\CircadianDesk_SingleInstance_v1"
 APP_LOG_MAX_BYTES: int = 2 * 1024 * 1024  # 2 MB cap (Guardrail G3)
 
@@ -1526,6 +1530,18 @@ def _sample_schedule_curve(
     return []
 
 
+def _get_sanitized_os_label() -> str:
+    """Return a clean OS version/build string with zero hostname, username, or serial info."""
+    try:
+        if sys.platform == "win32":
+            wv = sys.getwindowsversion()
+            win_gen = "Windows 11" if wv.build >= 22000 else f"Windows {wv.major}"
+            return f"{win_gen} (Build {wv.build})"
+        return f"{platform.system() or sys.platform} {platform.release()}".strip()
+    except Exception:
+        return sys.platform
+
+
 def _filter_supported_kwargs(fn: Callable[..., Any], kwargs: dict[str, Any]) -> dict[str, Any]:
     """Pass only keyword arguments accepted by `fn` (keeps Wave 2 / Wave 3 loosely coupled)."""
     params = inspect.signature(fn).parameters
@@ -1916,6 +1932,7 @@ def main(
 
     live_panel_pref: list[str] = [str(getattr(args, "panel_type", "auto") or "auto")]
     stop_event = threading.Event()
+    config_io_lock = threading.Lock()
     web_server: LocalWebUIServer | None = None
     mqtt_bridge: Any = None
     app_watcher: Any = None
@@ -1954,27 +1971,28 @@ def main(
                         logger.warning("Could not update Windows startup entry (%s).", exc)
         if config_save_path is None:
             return
-        cfg = load_config(config_save_path)
-        cfg.wake_hour = float(updated["wake_hour"])
-        cfg.sleep_hour = float(updated["sleep_hour"])
-        cfg.sensitive_evening = bool(updated["high_sensitivity_evening"])
-        if "auto_pause_enabled" in updated:
-            cfg.auto_pause_enabled = bool(updated["auto_pause_enabled"])
-        if "auto_pause_browser_fullscreen" in updated:
-            cfg.auto_pause_browser_fullscreen = bool(updated["auto_pause_browser_fullscreen"])
-        if "display_max_nits" in updated:
-            cfg.display_max_nits = float(updated["display_max_nits"])
-        if "panel_type" in updated:
-            cfg.panel_type = str(updated["panel_type"] or "auto")
-        if "comfort_mode" in updated:
-            cfg.comfort_mode = bool(updated["comfort_mode"])
-        if "weekly_schedule" in updated and isinstance(updated["weekly_schedule"], dict):
-            cfg.weekly_schedule = {k: dict(v) for k, v in updated["weekly_schedule"].items()}
-        if "onboarding_completed" in updated:
-            cfg.onboarding_completed = bool(updated["onboarding_completed"])
-        if "start_with_windows" in updated:
-            cfg.start_with_windows = bool(updated["start_with_windows"])
-        save_config(cfg, config_save_path)
+        with config_io_lock:
+            cfg = load_config(config_save_path)
+            cfg.wake_hour = float(updated["wake_hour"])
+            cfg.sleep_hour = float(updated["sleep_hour"])
+            cfg.sensitive_evening = bool(updated["high_sensitivity_evening"])
+            if "auto_pause_enabled" in updated:
+                cfg.auto_pause_enabled = bool(updated["auto_pause_enabled"])
+            if "auto_pause_browser_fullscreen" in updated:
+                cfg.auto_pause_browser_fullscreen = bool(updated["auto_pause_browser_fullscreen"])
+            if "display_max_nits" in updated:
+                cfg.display_max_nits = float(updated["display_max_nits"])
+            if "panel_type" in updated:
+                cfg.panel_type = str(updated["panel_type"] or "auto")
+            if "comfort_mode" in updated:
+                cfg.comfort_mode = bool(updated["comfort_mode"])
+            if "weekly_schedule" in updated and isinstance(updated["weekly_schedule"], dict):
+                cfg.weekly_schedule = {k: dict(v) for k, v in updated["weekly_schedule"].items()}
+            if "onboarding_completed" in updated:
+                cfg.onboarding_completed = bool(updated["onboarding_completed"])
+            if "start_with_windows" in updated:
+                cfg.start_with_windows = bool(updated["start_with_windows"])
+            save_config(cfg, config_save_path)
 
     onboarding_gate_active = (
         bool(enforce_onboarding_gate and (not bool(getattr(args, "onboarding_completed", True))) and args.web_ui)
@@ -1986,6 +2004,88 @@ def main(
             ticks=int(args.ticks),
         )
     )
+
+    def _load_usage_state() -> tuple[list[str], int, bool]:
+        if config_save_path is None:
+            return ([], 0, False)
+        try:
+            with config_io_lock:
+                cfg = load_config(config_save_path)
+            return (
+                list(cfg.active_usage_days),
+                int(cfg.successful_transitions),
+                bool(cfg.review_prompt_dismissed),
+            )
+        except Exception:
+            return ([], 0, False)
+
+    active_usage_days, successful_transitions, review_prompt_dismissed = _load_usage_state()
+    should_track_local_usage = bool(
+        config_save_path is not None and continuous_mode and (not args.simulate)
+    )
+    os_version_label = _get_sanitized_os_label()
+    detected_monitor_count = 0
+    if (
+        args.monitor
+        and getattr(display, "is_windows", False)
+        and callable(getattr(display, "_enum_win32_hmonitors", None))
+    ):
+        try:
+            detected_monitor_count = len(display._enum_win32_hmonitors())
+        except Exception:
+            detected_monitor_count = 0
+
+    def _persist_usage_state() -> None:
+        if not should_track_local_usage or config_save_path is None:
+            return
+        try:
+            with config_io_lock:
+                cfg = load_config(config_save_path)
+                cfg.active_usage_days = list(active_usage_days[-MAX_ACTIVE_USAGE_DAYS:])
+                cfg.successful_transitions = max(0, int(successful_transitions))
+                cfg.review_prompt_dismissed = bool(
+                    cfg.review_prompt_dismissed or review_prompt_dismissed
+                )
+                save_config(cfg, config_save_path)
+        except Exception as exc:
+            logger.debug("Could not persist local usage counters: %s", exc)
+
+    def _record_active_day_and_transition(transition_applied: bool) -> None:
+        nonlocal active_usage_days, successful_transitions
+        if not should_track_local_usage or review_prompt_dismissed:
+            return
+        # Stop all background config writes once both single-shot thresholds are satisfied
+        if (
+            len(active_usage_days) >= REVIEW_MIN_ACTIVE_DAYS
+            and successful_transitions >= REVIEW_MIN_TRANSITIONS
+        ):
+            return
+        changed = False
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        if len(active_usage_days) < REVIEW_MIN_ACTIVE_DAYS and today_str not in active_usage_days:
+            active_usage_days.append(today_str)
+            active_usage_days = sorted(set(active_usage_days))[-MAX_ACTIVE_USAGE_DAYS:]
+            changed = True
+        if transition_applied and successful_transitions < REVIEW_MIN_TRANSITIONS:
+            successful_transitions += 1
+            changed = True
+        if changed:
+            _persist_usage_state()
+
+    def _on_review_action(payload: dict[str, Any]) -> None:
+        nonlocal review_prompt_dismissed
+        review_prompt_dismissed = True
+        if config_save_path is None:
+            return
+        try:
+            with config_io_lock:
+                cfg = load_config(config_save_path)
+                cfg.review_prompt_dismissed = True
+                cfg.active_usage_days = list(active_usage_days[-MAX_ACTIVE_USAGE_DAYS:])
+                cfg.successful_transitions = max(0, int(successful_transitions))
+                save_config(cfg, config_save_path)
+        except Exception as exc:
+            logger.debug("Could not persist review strip dismissal (%s): %s", payload, exc)
 
     state_init_kwargs = _filter_supported_kwargs(
         OrchestratorState.__init__,
@@ -2015,6 +2115,12 @@ def main(
             "start_with_windows": bool(initial_start_with_windows),
             "live_conflicts": initial_conflicts,
             "capabilities": capabilities,
+            "active_usage_days": list(active_usage_days),
+            "successful_transitions": int(successful_transitions),
+            "review_prompt_dismissed": bool(review_prompt_dismissed),
+            "os_version_label": os_version_label,
+            "monitor_count": detected_monitor_count,
+            "on_review_action": _on_review_action,
             "csv_path": args.log_csv,
             "on_settings_saved": _persist_ui_settings,
         },
@@ -2406,6 +2512,9 @@ def main(
                     else:
                         was_paused = False
                         dispatch_info = dispatcher.dispatch(action, controller=None)
+                        _record_active_day_and_transition(
+                            bool(dispatch_info.get("monitor_sent") or dispatch_info.get("bulb_sent"))
+                        )
 
                     curve_pts = _get_schedule_curve(
                         eff_wake,
@@ -2459,6 +2568,9 @@ def main(
                             "start_with_windows": (
                                 cached_start_with_windows if should_poll_live_autostart else None
                             ),
+                            "active_usage_days": list(active_usage_days),
+                            "successful_transitions": int(successful_transitions),
+                            "review_prompt_dismissed": bool(review_prompt_dismissed),
                             "backlight_gamma": backlight_gamma,
                         },
                     )
@@ -2642,6 +2754,9 @@ def main(
                         was_awaiting_setup = False
                     was_paused = False
                     dispatch_info = dispatcher.dispatch(action, controller=controller)
+                    _record_active_day_and_transition(
+                        bool(dispatch_info.get("monitor_sent") or dispatch_info.get("bulb_sent"))
+                    )
 
                 live_conflicts = _poll_live_conflicts()
                 est_screen_nits = _estimate_screen_nits(
@@ -2691,6 +2806,9 @@ def main(
                     start_with_windows=(
                         cached_start_with_windows if should_poll_live_autostart else None
                     ),
+                    active_usage_days=list(active_usage_days),
+                    successful_transitions=int(successful_transitions),
+                    review_prompt_dismissed=bool(review_prompt_dismissed),
                     backlight_gamma=backlight_gamma,
                 )
                 _update_tray_tooltip(

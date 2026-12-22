@@ -1,6 +1,6 @@
 # Circadian Desk — System Architecture
 
-**Version:** `1.0.2` · **License:** MIT · **Runtime:** 100% Python 3.10+ Standard Library (`0` external runtime dependencies; `pyserial` optional only for USB optical hardware)
+**Version:** `1.0.3` · **License:** MIT · **Runtime:** 100% Python 3.10+ Standard Library (`0` external runtime dependencies; `pyserial` optional only for USB optical hardware)
 
 Circadian Desk is a local-first Windows 10/11 display comfort and local smart-light orchestrator. It binds strictly to `127.0.0.1` loopback, performs zero outbound internet requests, never captures screen pixels or window titles, and restores every display parameter deterministically on pause, HDR activation, sleep, or exit.
 
@@ -17,7 +17,7 @@ Circadian Desk is a local-first Windows 10/11 display comfort and local smart-li
 ├── CODE_SIGNING_POLICY.md         # MSIX, CI-only build provenance & SignPath policy
 ├── docs/
 │   ├── ARCHITECTURE.md            # This document
-│   ├── DECISIONS.md               # ADRs (ADR-001..ADR-013) & rejected anti-patterns
+│   ├── DECISIONS.md               # ADRs (ADR-001..ADR-014) & rejected anti-patterns
 │   ├── TESTING.md                 # Test, syntax, screenshot & packaging verification guide
 │   └── screenshots/               # 2x HiDPI showcase PNGs generated via headless Edge/Chrome
 ├── landing/                       # Zero-build static GitHub Pages site (index.html, styles.css, app.js)
@@ -31,14 +31,14 @@ Circadian Desk is a local-first Windows 10/11 display comfort and local smart-li
     │   └── photobiology.py        # MIRED curve, Y_lut, panel m-DER, OLED floor, EDID corneal m-EDI, closed-loop
     ├── orchestrator/
     │   ├── daemon.py              # Main control loop, CLI, single-instance mutex, first-evening ramp, sleep handoff
-    │   ├── config.py              # %LOCALAPPDATA%\CircadianDesk persistence + legacy migration
+    │   ├── config.py              # %LOCALAPPDATA%\CircadianDesk persistence, local review counters & legacy migration
     │   ├── web_ui.py              # Offline 127.0.0.1:8765 Braun Bento UI + CSRF-guarded JSON API
     │   ├── tray_win32.py          # Stdlib ctypes Shell_NotifyIconW tray, Braun .ico, Ctrl+Alt+P/M hotkeys
     │   ├── telemetry.py           # UTF-8 CSV logging + 100% offline SVG/HTML & Markdown 7-day reports
     │   ├── mqtt_ha.py             # Zero-dependency Home Assistant MQTT Auto-Discovery (7 entities)
     │   ├── serial_reader.py       # Resilient exponential-backoff USB-CDC reader for optional OLGA-8 hardware
     │   ├── display/
-    │   │   ├── windows_display.py # WMI, debounced DDC/CI, GDI/Magnification, type=15 HDR/ACM, S0ix, EDID, MSIX
+    │   │   ├── windows_display.py # WMI, debounced DDC/CI, GDI/Magnification, type=15 HDR/ACM, S0ix, EDID, MSIX & whitelisted URI launchers
     │   │   └── app_watcher.py     # Zero-pixel foreground .exe & DWM fullscreen Auto-Pause
     │   └── lights/
     │       ├── base.py            # Common LightDriver protocol
@@ -49,7 +49,7 @@ Circadian Desk is a local-first Windows 10/11 display comfort and local smart-li
     ├── firmware/
     │   └── pico_as7343.py         # MicroPython RP2350A + OLGA-8 (AS7341/AS7343/TCS3448) 100 ms mains-null firmware
     ├── packaging/
-    │   ├── msix/                  # AppxManifest.xml (1.0.2.0, runFullTrust, startupTask) & Store guide
+    │   ├── msix/                  # AppxManifest.xml (1.0.3.0, runFullTrust, startupTask) & Store guide
     │   └── winget/                # WinGet manifests (CircadianDesk.CircadianDesk)
     ├── scripts/
     │   └── capture_screenshots.py # Automated headless 2x HiDPI screenshot capture (zero display mutation)
@@ -132,6 +132,8 @@ The local server binds exclusively to `127.0.0.1` (default port `8765`, auto-fal
 | `POST /api/override` | Live manual Brightness / Kelvin slider overrides, 24h SVG Curve Scrubber preview, or `Return to Auto Curve` |
 | `POST /api/pause` | Instant 2-hour Pause or Resume (JSON key `minutes`, e.g. `{"minutes": 120}` or `{"minutes": 0}`) |
 | `POST /api/movie` | 2.5-hour Movie Mode (`~3400K` soft warmth preserving dark-scene contrast) |
+| `GET /api/diagnostics` | Returns sanitized ~10–12 line plain-text summary + `fields` dict (zero IPs, MACs, serials, usernames, Hue keys, or MQTT secrets) for 1-click clipboard copy |
+| `POST /api/review-strip` | Single-shot passive Store review strip action (`store_review`, `direct_feedback`, `dismiss`); permanently sets `review_prompt_dismissed = True` and delegates external opens to whitelisted `windows_display.py` helpers (`open_store_review()`, `open_feedback_page()`) so `web_ui.py` keeps `0` `http://`/`https://` URLs |
 | `POST /api/open-settings` | Strictly whitelisted Windows Settings launcher (`nightlight`, `colorfilter`, `display`, `startupapps` → `ms-settings:*` only) |
 
 ---
@@ -147,6 +149,6 @@ The local server binds exclusively to `127.0.0.1` (default port `8765`, auto-fal
 
 ## 6. Build, CI/CD & Distribution Pipeline
 
-- **Release CI (`.github/workflows/release.yml`):** Runs on `windows-latest` using official `python.org` PSF-signed x64 CPython (`actions/setup-python@v5`, verified via `Get-AuthenticodeSignature`), builds `--onedir --noupx` PyInstaller output with embedded `asInvoker` + `PerMonitorV2` Win32 manifest and PE version info (`1.0.2.0`), generates transparent Braun PNG MSIX assets (`< 204,800 B`), runs `makepri.exe` + `makeappx.exe` to produce the Store `.msix`, runs non-display GUI smoke checks (`--version`, `--simulate --light none`), emits `SHA256SUMS.txt` + SLSA build provenance (`actions/attest-build-provenance@v2`), and supports conditional SignPath Foundation OSS signing (`signpath/github-action-submit-signing-request@v3`).
+- **Release CI (`.github/workflows/release.yml`):** Runs on `windows-latest` using official `python.org` PSF-signed x64 CPython (`actions/setup-python@v5`, verified via `Get-AuthenticodeSignature`), builds `--onedir --noupx` PyInstaller output with embedded `asInvoker` + `PerMonitorV2` Win32 manifest and PE version info (`1.0.3.0`), generates transparent Braun PNG MSIX assets (`< 204,800 B`), runs `makepri.exe` + `makeappx.exe` to produce the Store `.msix`, runs non-display GUI smoke checks (`--version`, `--simulate --light none`), emits `SHA256SUMS.txt` + SLSA build provenance (`actions/attest-build-provenance@v2`), and supports conditional SignPath Foundation OSS signing (`signpath/github-action-submit-signing-request@v3`).
 - **Landing Site CI (`.github/workflows/pages.yml`):** Publishes `landing/` cleanly to GitHub Pages.
 - **Distribution Channels:** Microsoft Store (`9NM27LBC38HN`, auto-signed MSIX + `winget --source msstore`), GitHub Releases Portable ZIP, WinGet community manifests (`prototype/packaging/winget/`), and Scoop bucket (`cagriaksoy191-oss/scoop-circadiandesk`).

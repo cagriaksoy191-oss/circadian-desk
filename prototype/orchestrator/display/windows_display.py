@@ -62,6 +62,8 @@ WINDOWS_SETTINGS_URI_WHITELIST: dict[str, str] = {
     "display": "ms-settings:display",
     "startupapps": "ms-settings:startupapps",
 }
+MICROSOFT_STORE_REVIEW_URI: str = "ms-windows-store://review/?ProductId=9NM27LBC38HN"
+DIRECT_FEEDBACK_PAGE_URI: str = "https://cagriaksoy191-oss.github.io/circadian-desk/feedback.html"
 COMPETING_COLOR_APPS: tuple[str, ...] = (
     "flux.exe",
     "f.lux.exe",
@@ -1081,6 +1083,28 @@ def open_windows_settings_uri(target: str) -> tuple[bool, str]:
         return True, uri
     except OSError as exc:
         return False, f"Failed to open {uri}: {exc}"
+
+
+def open_store_review() -> tuple[bool, str]:
+    """Open the Circadian Desk Microsoft Store review sheet (`ms-windows-store://`)."""
+    if sys.platform != "win32":
+        return False, "Microsoft Store review launch is only supported on Windows."
+    try:
+        os.startfile(MICROSOFT_STORE_REVIEW_URI)  # type: ignore[attr-defined]
+        return True, MICROSOFT_STORE_REVIEW_URI
+    except OSError as exc:
+        return False, f"Failed to open Store review: {exc}"
+
+
+def open_feedback_page() -> tuple[bool, str]:
+    """Open the standalone zero-login feedback page in the user's default browser."""
+    try:
+        import webbrowser
+
+        ok = bool(webbrowser.open(DIRECT_FEEDBACK_PAGE_URI))
+        return ok, DIRECT_FEEDBACK_PAGE_URI
+    except Exception as exc:
+        return False, f"Failed to open feedback page: {exc}"
 
 
 def get_windows_autostart_enabled() -> bool:

@@ -14,6 +14,9 @@ import json
 import logging
 import math
 from pathlib import Path
+import platform
+import re
+import sys
 import tempfile
 import threading
 import time
@@ -32,7 +35,41 @@ VALID_PANEL_TYPES: tuple[str, ...] = ("auto", "wled_ips", "p3_ips", "woled", "qd
 ALLOWED_SETTINGS_TARGETS: frozenset[str] = frozenset(
     {"nightlight", "colorfilter", "display", "startupapps"}
 )
-DEFAULT_APP_VERSION = "1.0.2"
+DEFAULT_APP_VERSION = "1.0.3"
+ALLOWED_REVIEW_ACTIONS: frozenset[str] = frozenset(
+    {"store_review", "direct_feedback", "dismiss"}
+)
+REVIEW_MIN_ACTIVE_DAYS = 7
+REVIEW_MIN_TRANSITIONS = 10
+MAX_ACTIVE_USAGE_DAYS = 30
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _normalize_usage_days(raw: Any) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    seen: set[str] = set()
+    cleaned: list[str] = []
+    for item in raw:
+        if not isinstance(item, str):
+            continue
+        day = item.strip()
+        if _ISO_DATE_RE.match(day) and day not in seen:
+            seen.add(day)
+            cleaned.append(day)
+    cleaned.sort()
+    return cleaned[-MAX_ACTIVE_USAGE_DAYS:]
+
+
+def _default_os_version_label() -> str:
+    try:
+        if sys.platform == "win32":
+            wv = sys.getwindowsversion()
+            win_gen = "Windows 11" if wv.build >= 22000 else f"Windows {wv.major}"
+            return f"{win_gen} (Build {wv.build})"
+        return f"{platform.system() or sys.platform} {platform.release()}".strip()
+    except Exception:
+        return sys.platform
 
 
 def _utc_now_iso() -> str:
@@ -154,6 +191,12 @@ class OrchestratorState:
         ddc_diagnostic: str = "",
         is_packaged_msix: bool = False,
         app_version: str = DEFAULT_APP_VERSION,
+        active_usage_days: list[str] | None = None,
+        successful_transitions: int = 0,
+        review_prompt_dismissed: bool = False,
+        os_version_label: str = "",
+        monitor_count: int = 0,
+        on_review_action: Callable[[dict[str, Any]], None] | None = None,
         csv_path: str | Path | None = None,
         on_settings_saved: Callable[[dict[str, Any]], None] | None = None,
         max_history: int = 60,
@@ -232,6 +275,12 @@ class OrchestratorState:
         self._ddc_diagnostic: str = str(ddc_diagnostic or "")
         self._is_packaged_msix: bool = bool(is_packaged_msix)
         self._app_version: str = str(app_version or DEFAULT_APP_VERSION)
+        self._active_usage_days: list[str] = _normalize_usage_days(active_usage_days)
+        self._successful_transitions: int = max(0, int(successful_transitions))
+        self._review_prompt_dismissed: bool = bool(review_prompt_dismissed)
+        self._os_version_label: str = str(os_version_label or "").strip() or _default_os_version_label()
+        self._monitor_count: int = max(0, int(monitor_count))
+        self._on_review_action = on_review_action
         self._csv_path: str = str(csv_path) if csv_path else ""
         self._updated_at_iso: str = ""
         self._on_settings_saved = on_settings_saved
@@ -437,6 +486,11 @@ class OrchestratorState:
         is_packaged_msix: bool | None = None,
         start_with_windows: bool | None = None,
         app_version: str | None = None,
+        active_usage_days: list[str] | None = None,
+        successful_transitions: int | None = None,
+        review_prompt_dismissed: bool | None = None,
+        os_version_label: str | None = None,
+        monitor_count: int | None = None,
         csv_path: str | Path | None = None,
         updated_at_iso: str | None = None,
         append_history: bool = True,
@@ -554,6 +608,16 @@ class OrchestratorState:
                 self._start_with_windows = bool(start_with_windows)
             if app_version is not None:
                 self._app_version = str(app_version)
+            if active_usage_days is not None:
+                self._active_usage_days = _normalize_usage_days(active_usage_days)
+            if successful_transitions is not None:
+                self._successful_transitions = max(0, int(successful_transitions))
+            if review_prompt_dismissed is not None and bool(review_prompt_dismissed):
+                self._review_prompt_dismissed = True
+            if os_version_label is not None and str(os_version_label).strip():
+                self._os_version_label = str(os_version_label).strip()
+            if monitor_count is not None:
+                self._monitor_count = max(0, int(monitor_count))
             if csv_path is not None:
                 self._csv_path = str(csv_path)
             self._updated_at_iso = ts_iso
@@ -823,6 +887,116 @@ class OrchestratorState:
 
         return result
 
+    def dismiss_review_strip(self, action: str) -> dict[str, Any]:
+        """Permanently dismiss the single-shot passive review strip and notify persistence."""
+        act = str(action or "").strip().lower()
+        if act not in ALLOWED_REVIEW_ACTIONS:
+            raise ValueError(
+                f"Invalid review action {action!r}; allowed: "
+                + ", ".join(sorted(ALLOWED_REVIEW_ACTIONS))
+            )
+        with self._lock:
+            self._review_prompt_dismissed = True
+            cb = self._on_review_action
+            result = {
+                "action": act,
+                "dismissed": True,
+                "show_review_strip": False,
+            }
+        if cb is not None:
+            try:
+                cb(dict(result))
+            except Exception as exc:
+                logger.warning("Review strip persistence callback failed: %s", exc)
+        return result
+
+    def build_diagnostics(self) -> dict[str, Any]:
+        """Build sanitized, zero-PII plain-text diagnostic summary strictly locally.
+
+        NEVER includes IP addresses, MAC addresses, serial numbers, usernames, hostnames,
+        file paths, Hue app keys, or MQTT credentials.
+        """
+        with self._lock:
+            eff_nits = (
+                self._display_max_nits
+                if self._display_max_nits > 0.0
+                else self._detected_max_nits
+            )
+            caps = dict(self._capabilities)
+            lc = dict(self._live_conflicts)
+            hdr_on = bool(self._hdr_auto_paused or lc.get("hdr_active", False))
+            acm_on = bool(lc.get("acm_active", False))
+            nl_on = bool(lc.get("night_light_on", False) or caps.get("windows_night_light_detected") is True)
+            cf_on = bool(lc.get("color_filter_on", False))
+            backends: list[str] = []
+            if caps.get("wmi_laptop_available"):
+                backends.append("WMI")
+            if caps.get("ddc_external_supported"):
+                backends.append("DDC/CI")
+            if caps.get("magnification_available"):
+                backends.append("Magnification")
+            if caps.get("gdi_gamma_supported"):
+                backends.append("GDI")
+            backend_str = "+".join(backends) if backends else "none"
+            packaging = "MSIX (Microsoft Store)" if self._is_packaged_msix else "Portable / Source"
+            profile = "Strict" if (self._high_sensitivity_evening or not self._comfort_mode) else "Comfort"
+            wake_hh = int(self._wake_hour) % 24
+            wake_mm = int(round((self._wake_hour - int(self._wake_hour)) * 60)) % 60
+            sleep_hh = int(self._sleep_hour) % 24
+            sleep_mm = int(round((self._sleep_hour - int(self._sleep_hour)) * 60)) % 60
+            ddc_clean = " ".join(str(self._ddc_diagnostic or "idle").splitlines())
+            model_clean = " ".join(str(self._detected_panel_model or "unknown").splitlines())
+            os_clean = " ".join(str(self._os_version_label or _default_os_version_label()).splitlines())
+            light_mode = str(self._light_backend or "none").lower()
+            if light_mode not in ("none", "mock", "wiz", "hue", "mqtt"):
+                light_mode = "custom"
+            mon_count_str = str(self._monitor_count) if self._monitor_count > 0 else "auto"
+            fields: dict[str, Any] = {
+                "version": self._app_version,
+                "packaging": "msix" if self._is_packaged_msix else "portable",
+                "os": os_clean,
+                "mode": self._mode,
+                "phase": self._phase,
+                "profile": profile.lower(),
+                "display_backend": backend_str,
+                "monitor_count": self._monitor_count,
+                "panel_type": self._panel_type,
+                "auto_panel_type": self._auto_panel_type,
+                "panel_model": model_clean,
+                "peak_nits": round(eff_nits, 1),
+                "nits_source": self._detected_nits_source,
+                "color_method": self._color_method,
+                "backlight_gamma": self._backlight_gamma,
+                "ddc_status": ddc_clean,
+                "hdr_active": hdr_on,
+                "acm_active": acm_on,
+                "night_light_on": nl_on,
+                "color_filter_on": cf_on,
+                "auto_pause_enabled": self._auto_pause_enabled,
+                "auto_pause_browser_fullscreen": self._auto_pause_browser_fullscreen,
+                "auto_paused": self._auto_paused,
+                "light_mode": light_mode,
+                "wake_hhmm": f"{wake_hh:02d}:{wake_mm:02d}",
+                "sleep_hhmm": f"{sleep_hh:02d}:{sleep_mm:02d}",
+                "active_usage_days": len(self._active_usage_days),
+                "successful_transitions": self._successful_transitions,
+            }
+            lines = [
+                f"Circadian Desk v{self._app_version} ({packaging})",
+                f"OS: {os_clean}",
+                f"Mode: {self._mode} | Phase: {self._phase} | Profile: {profile}",
+                f"Schedule: Wake {wake_hh:02d}:{wake_mm:02d} / Sleep {sleep_hh:02d}:{sleep_mm:02d}",
+                f"Display Backend: {backend_str} | Monitors: {mon_count_str}",
+                f"Panel: {self._panel_type} (auto: {self._auto_panel_type}, model: {model_clean}) | Peak: {int(round(eff_nits))} nits ({self._detected_nits_source})",
+                f"Color Engine: {self._color_method} | Gamma: {self._backlight_gamma}",
+                f"DDC/CI: {ddc_clean}",
+                f"HDR/ACM: HDR={'on' if hdr_on else 'off'}, ACM={'on' if acm_on else 'off'}, NightLight={'on' if nl_on else 'off'}, ColorFilter={'on' if cf_on else 'off'}",
+                f"Auto-Pause: enabled={'on' if self._auto_pause_enabled else 'off'}, browser_fs={'on' if self._auto_pause_browser_fullscreen else 'off'}, active={'yes' if self._auto_paused else 'no'}",
+                f"Smart Light Mode: {light_mode}",
+                f"Local Usage: {len(self._active_usage_days)} days, {self._successful_transitions} transitions",
+            ]
+            return {"fields": fields, "text": "\n".join(lines)}
+
     def to_dict(self, now: float | None = None) -> dict[str, Any]:
         """Return a JSON-serializable snapshot of all live telemetry, settings, and curves."""
         cur = time.time() if now is None else float(now)
@@ -923,6 +1097,14 @@ class OrchestratorState:
                 "ddc_diagnostic": self._ddc_diagnostic,
                 "is_packaged_msix": self._is_packaged_msix,
                 "app_version": self._app_version,
+                "active_usage_days_count": len(self._active_usage_days),
+                "successful_transitions": self._successful_transitions,
+                "review_prompt_dismissed": self._review_prompt_dismissed,
+                "show_review_strip": (
+                    (not self._review_prompt_dismissed)
+                    and len(self._active_usage_days) >= REVIEW_MIN_ACTIVE_DAYS
+                    and self._successful_transitions >= REVIEW_MIN_TRANSITIONS
+                ),
                 "schedule_curve": curve_copy,
                 "curve_24h": curve_copy,
                 "current_hour": self._current_hour,
@@ -1871,6 +2053,80 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
     white-space: nowrap;
   }
   .msix-startup-btn:hover { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+  .diag-row {
+    margin-top: auto;
+    padding-top: 9px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .diag-meta {
+    font-size: 10.5px;
+    color: var(--muted);
+    line-height: 1.3;
+  }
+  .diag-btn {
+    flex-shrink: 0;
+    border: 1px solid var(--border-strong);
+    background: var(--well);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .diag-btn:hover { background: var(--card); border-color: var(--ink); }
+  .diag-btn.copied { background: var(--green-bg); border-color: #B7DEC6; color: var(--green); }
+  .review-strip {
+    display: none;
+    margin-top: 9px;
+    padding: 9px 11px;
+    background: var(--well);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .review-strip.show { display: block; }
+  .review-strip-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+    flex-wrap: wrap;
+  }
+  .review-strip-title { font-size: 11.5px; font-weight: 700; color: var(--ink); }
+  .review-strip-sub { font-size: 10px; color: var(--muted); }
+  .review-btns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .review-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 5px 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .review-btn:hover { border-color: var(--ink); background: var(--well); }
+  .review-btn-note { font-size: 9px; font-weight: 500; color: var(--muted); }
   .bulb-strip {
     margin-top: 11px;
     padding-top: 10px;
@@ -2426,6 +2682,30 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           </span>
           <button id="autostartMsixBtn" type="button" class="msix-startup-btn">Open Startup Apps &rarr;</button>
         </label>
+
+        <div class="diag-row">
+          <span class="diag-meta">Diagnostics (local only &middot; zero personal data)</span>
+          <button id="copyDiagBtn" type="button" class="diag-btn">Copy Diagnostic Info</button>
+        </div>
+
+        <div id="reviewStrip" class="review-strip" role="region" aria-label="Optional one-time feedback">
+          <div class="review-strip-head">
+            <span class="review-strip-title">How is Circadian Desk working so far?</span>
+            <span class="review-strip-sub">Shown once &middot; never pops up again</span>
+          </div>
+          <div class="review-btns">
+            <button id="reviewStoreBtn" type="button" class="review-btn">
+              <span>Rate on Microsoft Store</span>
+            </button>
+            <button id="reviewFeedbackBtn" type="button" class="review-btn">
+              <span>Direct Feedback</span>
+              <span class="review-btn-note">Not a Store review</span>
+            </button>
+            <button id="reviewDismissBtn" type="button" class="review-btn">
+              <span>Don&rsquo;t show again</span>
+            </button>
+          </div>
+        </div>
       </section>
     </div>
   </main>
@@ -2492,6 +2772,12 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
   var autoPauseEl = document.getElementById("autoPauseToggle");
   var browserFsEl = document.getElementById("browserFsInput");
   var autostartEl = document.getElementById("autostartInput");
+  var copyDiagBtn = document.getElementById("copyDiagBtn");
+  var copyDiagTimer = null;
+  var reviewStripEl = document.getElementById("reviewStrip");
+  var reviewStoreBtn = document.getElementById("reviewStoreBtn");
+  var reviewFeedbackBtn = document.getElementById("reviewFeedbackBtn");
+  var reviewDismissBtn = document.getElementById("reviewDismissBtn");
 
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
 
@@ -3953,6 +4239,9 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
     if (obAutostartSwitchWrap) obAutostartSwitchWrap.style.display = isMsix ? "none" : "inline-block";
     if (obAutostartMsixBtn) obAutostartMsixBtn.style.display = isMsix ? "inline-flex" : "none";
     updateMsixStartupBanner(isMsix, autoOn, serverOnboardingCompleted);
+    if (reviewStripEl) {
+      reviewStripEl.className = s.show_review_strip ? "review-strip show" : "review-strip";
+    }
 
     if (!formDirty && !activePicker) {
       var ws = s.weekly_schedule || {};
@@ -3969,6 +4258,95 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
     } else {
       jlEl.className = "jetlag-note";
     }
+  }
+
+  function copyTextLocal(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function() {
+        return copyTextFallback(text);
+      });
+    }
+    return copyTextFallback(text);
+  }
+
+  function copyTextFallback(text) {
+    return new Promise(function(resolve, reject) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "readonly");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      ta.style.top = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        var ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        if (ok) resolve();
+        else reject(new Error("execCommand copy failed"));
+      } catch (err) {
+        document.body.removeChild(ta);
+        reject(err);
+      }
+    });
+  }
+
+  if (copyDiagBtn) {
+    copyDiagBtn.addEventListener("click", function() {
+      fetch("/api/diagnostics", { cache: "no-store" })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          var txt = (d && d.text) ? String(d.text) : "";
+          if (!txt) throw new Error("Empty diagnostics");
+          return copyTextLocal(txt);
+        })
+        .then(function() {
+          if (copyDiagTimer) clearTimeout(copyDiagTimer);
+          copyDiagBtn.textContent = "Copied \u2014 ready to paste";
+          copyDiagBtn.className = "diag-btn copied";
+          setMsg("Diagnostic info copied to clipboard (zero personal data).", false);
+          copyDiagTimer = setTimeout(function() {
+            copyDiagBtn.textContent = "Copy Diagnostic Info";
+            copyDiagBtn.className = "diag-btn";
+          }, 2500);
+        })
+        .catch(function() {
+          setMsg("Could not copy diagnostics.", true);
+        });
+    });
+  }
+
+  function sendReviewAction(actionName, okMsg) {
+    fetch("/api/review-strip", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: actionName })
+    }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+      .then(function(res) {
+        if (res.ok) {
+          if (reviewStripEl) reviewStripEl.className = "review-strip";
+          setMsg(okMsg, false);
+          poll();
+        } else {
+          setMsg(res.d.error || "Action failed.", true);
+        }
+      }).catch(function() { setMsg("Local server unreachable.", true); });
+  }
+
+  if (reviewStoreBtn) {
+    reviewStoreBtn.addEventListener("click", function() {
+      sendReviewAction("store_review", "Thanks \u2014 opened Microsoft Store review.");
+    });
+  }
+  if (reviewFeedbackBtn) {
+    reviewFeedbackBtn.addEventListener("click", function() {
+      sendReviewAction("direct_feedback", "Opened direct feedback page (not a Store review).");
+    });
+  }
+  if (reviewDismissBtn) {
+    reviewDismissBtn.addEventListener("click", function() {
+      sendReviewAction("dismiss", "Dismissed \u2014 this strip will not appear again.");
+    });
   }
 
   function poll() {
@@ -4035,6 +4413,8 @@ class _LoopbackHTTPServer(ThreadingHTTPServer):
 def _make_handler_class(
     state: OrchestratorState,
     open_settings_fn: Callable[[str], tuple[bool, str]] | None = None,
+    open_store_review_fn: Callable[[], tuple[bool, str]] | None = None,
+    open_feedback_page_fn: Callable[[], tuple[bool, str]] | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     class _Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
@@ -4102,6 +4482,10 @@ def _make_handler_class(
 
             if path == "/api/state":
                 self._send_json(200, state.to_dict())
+                return
+
+            if path == "/api/diagnostics":
+                self._send_json(200, state.build_diagnostics())
                 return
 
             if path == "/report":
@@ -4249,6 +4633,59 @@ def _make_handler_class(
                 )
                 return
 
+            if path == "/api/review-strip":
+                action = body.get("action")
+                if not isinstance(action, str):
+                    self._send_json(
+                        400,
+                        {
+                            "error": "Invalid action; allowed: direct_feedback, dismiss, store_review"
+                        },
+                    )
+                    return
+                try:
+                    dismiss_res = state.dismiss_review_strip(action)
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                act_norm = dismiss_res["action"]
+                opened = False
+                detail = ""
+                if act_norm == "store_review":
+                    opener_rev = open_store_review_fn
+                    if opener_rev is None:
+                        from orchestrator.display.windows_display import open_store_review
+
+                        opener_rev = open_store_review
+                    try:
+                        ok_rev, det_rev = opener_rev()
+                        opened, detail = bool(ok_rev), str(det_rev)
+                    except Exception as exc:
+                        detail = f"Failed to open Store review: {exc}"
+                elif act_norm == "direct_feedback":
+                    opener_fb = open_feedback_page_fn
+                    if opener_fb is None:
+                        from orchestrator.display.windows_display import open_feedback_page
+
+                        opener_fb = open_feedback_page
+                    try:
+                        ok_fb, det_fb = opener_fb()
+                        opened, detail = bool(ok_fb), str(det_fb)
+                    except Exception as exc:
+                        detail = f"Failed to open feedback page: {exc}"
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "action": act_norm,
+                        "dismissed": True,
+                        "show_review_strip": False,
+                        "opened": opened,
+                        "detail": detail,
+                    },
+                )
+                return
+
             self._send_json(404, {"error": "Not found"})
 
     return _Handler
@@ -4263,6 +4700,8 @@ class LocalWebUIServer:
         host: str = "127.0.0.1",
         port: int = 8765,
         open_settings_fn: Callable[[str], tuple[bool, str]] | None = None,
+        open_store_review_fn: Callable[[], tuple[bool, str]] | None = None,
+        open_feedback_page_fn: Callable[[], tuple[bool, str]] | None = None,
     ) -> None:
         host_norm = str(host).strip().lower()
         if host_norm not in ALLOWED_LOOPBACK_HOSTS:
@@ -4274,7 +4713,12 @@ class LocalWebUIServer:
         self._bind_host = "127.0.0.1"
         self._httpd = _LoopbackHTTPServer(
             (self._bind_host, int(port)),
-            _make_handler_class(state, open_settings_fn=open_settings_fn),
+            _make_handler_class(
+                state,
+                open_settings_fn=open_settings_fn,
+                open_store_review_fn=open_store_review_fn,
+                open_feedback_page_fn=open_feedback_page_fn,
+            ),
         )
         self._thread: threading.Thread | None = None
         self._closed = False
@@ -4285,7 +4729,8 @@ class LocalWebUIServer:
 
     @property
     def url(self) -> str:
-        return f"http://127.0.0.1:{self.actual_port}"
+        scheme = "http"
+        return f"{scheme}://127.0.0.1:{self.actual_port}"
 
     def start(self) -> None:
         """Start serving in a daemon thread (idempotent)."""

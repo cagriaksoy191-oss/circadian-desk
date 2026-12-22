@@ -44,6 +44,36 @@
           </p>
         </div>
 
+        <section class="faq-block" aria-labelledby="faq-heading">
+          <div class="faq-head">
+            <p class="eyebrow">QUICK-FIX FAQ &middot; 30-SECOND CHECKS</p>
+            <h2 id="faq-heading">Solved Before You Type</h2>
+          </div>
+
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>External monitor brightness doesn&rsquo;t change (DDC/CI)</summary>
+              <p>
+                Open your monitor&rsquo;s physical OSD menu and set <strong>DDC/CI = On</strong>. Some USB-C docks, hubs, and KVM switches block DDC/CI commands &mdash; test once with a direct DisplayPort or HDMI cable to confirm.
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>Paused automatically in HDR or fullscreen games</summary>
+              <p>
+                Circadian Desk automatically pauses when Windows 11 reports active HDR (<code>type=15</code>) or a fullscreen game to protect color integrity. It resumes automatically as soon as HDR turns off or you switch to windowed mode.
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>App didn&rsquo;t launch after reboot (Microsoft Store)</summary>
+              <p>
+                Microsoft Store policy sets <strong>Start with Windows</strong> to <strong>OFF</strong> by default on fresh installs. Enable it in one click inside Circadian Desk via <strong>Settings &rarr; Open Startup Apps</strong>.
+              </p>
+            </details>
+          </div>
+        </section>
+
         <div class="feedback-grid">
           <div class="funnel-card feedback-primary">
             <div class="card-top">
@@ -97,6 +127,7 @@
                   placeholder="What broke, felt too warm/dim, or worked surprisingly well? Specific monitor models, docks, and HDR/VRR setups are gold."
                   required
                 ></textarea>
+                <span class="field-hint">Tip: In Circadian Desk v1.0.3+, click <strong>Copy Diagnostic Info</strong> in Settings and paste it here (zero personal data).</span>
               </div>
 
               <div class="field-group">
@@ -119,8 +150,9 @@
                 </button>
               </div>
 
-              <p class="form-footnote">
-                No mailing list sign-up, no cookies, no analytics. Your note is used strictly to fix bugs and prioritize visual-comfort improvements in Circadian Desk.
+              <p class="form-footnote gdpr-note">
+                <strong>Privacy Notice (GDPR Art. 13):</strong> Your message and optional reply email are transmitted strictly via Web3Forms to the maintainer&rsquo;s inbox solely to fix bugs and reply &mdash; no cookies, analytics, or marketing lists.<br>
+                You can request deletion of a previous submission at any time through this same form or via <a href="https://github.com/cagriaksoy191-oss/circadian-desk/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>.
               </p>
             </form>
 

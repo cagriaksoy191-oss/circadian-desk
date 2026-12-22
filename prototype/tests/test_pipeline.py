@@ -3132,6 +3132,8 @@ def test_mandatory_onboarding_gate_holds_display_until_activated(
 
     monkeypatch.setattr(daemon_mod, "WindowsDisplayController", _fake_display_ctor)
     monkeypatch.setattr(daemon_mod, "build_light_driver", _fake_light_builder)
+    monkeypatch.setattr(daemon_mod, "acquire_single_instance_mutex", lambda *_a, **_kw: (None, False))
+    monkeypatch.setattr(daemon_mod, "release_single_instance_mutex", lambda *_a, **_kw: None)
     monkeypatch.setattr(
         daemon_mod,
         "detect_display_luminance_profile",
@@ -3984,13 +3986,13 @@ def test_wave2_g1_single_instance_mutex_and_g2_version_fast_path(
 ) -> None:
     """
     Wave 2 (Guardrails G1 & G2 / Store Policy 10.1.2):
-    - G2: `--version` prints `Circadian Desk 1.0.2` and exits `0` BEFORE mutex/config/sockets.
+    - G2: `--version` prints `Circadian Desk 1.0.3` and exits `0` BEFORE mutex/config/sockets.
     - G1: Second interactive launch opens `http://127.0.0.1:8765` and exits `0`;
       second `--background` launch exits `0` silently without opening a browser.
     """
     import orchestrator.daemon as daemon_mod
 
-    assert daemon_mod.APP_VERSION == "1.0.2"
+    assert daemon_mod.APP_VERSION == "1.0.3"
     assert daemon_mod.SINGLE_INSTANCE_MUTEX_NAME == "Local\\CircadianDesk_SingleInstance_v1"
 
     # G2: --version must never touch mutex
@@ -4001,7 +4003,7 @@ def test_wave2_g1_single_instance_mutex_and_g2_version_fast_path(
     )
     rc_ver = daemon_main(["--version"])
     assert rc_ver == 0
-    assert "Circadian Desk 1.0.2" in capsys.readouterr().out
+    assert "Circadian Desk 1.0.3" in capsys.readouterr().out
 
     # G1: Already running instance (ERROR_ALREADY_EXISTS)
     opened_urls: list[str] = []
@@ -4206,7 +4208,7 @@ def test_wave3_web_ui_new_api_state_keys_and_panel_type_validation() -> None:
             assert snap["hdr_auto_paused"] is True
             assert snap["ddc_diagnostic"] == "WMI laptop backlight OK"
             assert snap["is_packaged_msix"] is True
-            assert snap["app_version"] == "1.0.2"
+            assert snap["app_version"] == "1.0.3"
 
             # Valid panel_type update -> 200
             conn.request(
@@ -4291,9 +4293,9 @@ def test_wave3_packaging_msix_manifest_policy_docs_and_release_workflow() -> Non
     proto_dir = Path(__file__).resolve().parents[1]
     repo_root = proto_dir.parent
 
-    # 1. pyproject.toml version 1.0.2
+    # 1. pyproject.toml version 1.0.3
     pyproject_txt = (proto_dir / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'version = "1.0.2"' in pyproject_txt
+    assert 'version = "1.0.3"' in pyproject_txt
 
     # 2. AppxManifest.xml Store certification invariants
     manifest_path = proto_dir / "packaging" / "msix" / "AppxManifest.xml"
@@ -4307,7 +4309,7 @@ def test_wave3_packaging_msix_manifest_policy_docs_and_release_workflow() -> Non
     }
     identity = root.find("m:Identity", ns)
     assert identity is not None
-    assert identity.attrib["Version"] == "1.0.2.0"
+    assert identity.attrib["Version"] == "1.0.3.0"
     assert identity.attrib["ProcessorArchitecture"] == "x64"
 
     app = root.find("m:Applications/m:Application", ns)
@@ -4365,8 +4367,8 @@ def test_wave4_build_windows_onedir_command_zip_layout_and_23_png_assets(tmp_pat
     import zipfile
     import build_windows as bw
 
-    assert bw.APP_VERSION == "1.0.2"
-    assert bw.APP_VERSION_QUAD == "1.0.2.0"
+    assert bw.APP_VERSION == "1.0.3"
+    assert bw.APP_VERSION_QUAD == "1.0.3.0"
     assert len(bw.MSIX_PNG_ASSET_SPECS) == 23
 
     win_manifest, ver_file = bw.write_win32_build_metadata(tmp_path / "meta")
@@ -4386,7 +4388,7 @@ def test_wave4_build_windows_onedir_command_zip_layout_and_23_png_assets(tmp_pat
     (fake_onedir / "_internal").mkdir(parents=True, exist_ok=True)
     (fake_onedir / "CircadianDesk.exe").write_bytes(b"MZ_TEST_EXE")
     (fake_onedir / "_internal" / "runtime.dll").write_bytes(b"DLL_TEST")
-    out_zip = tmp_path / "CircadianDesk-v1.0.2-win64-portable.zip"
+    out_zip = tmp_path / "CircadianDesk-v1.0.3-win64-portable.zip"
     bw.package_portable_zip(fake_onedir, out_zip, mode="onedir")
 
     with zipfile.ZipFile(out_zip, "r") as zf:
@@ -4612,12 +4614,12 @@ def test_v101_version_consistency_msix_identity_winget_and_release_ci() -> None:
     proto_dir = Path(__file__).resolve().parents[1]
     repo_root = proto_dir.parent
 
-    assert daemon_mod.APP_VERSION == "1.0.2"
-    assert web_ui_mod.DEFAULT_APP_VERSION == "1.0.2"
-    assert bw.APP_VERSION == "1.0.2"
-    assert bw.APP_VERSION_QUAD == "1.0.2.0"
-    assert bw.APP_VERSION_TUPLE == (1, 0, 2, 0)
-    assert 'version = "1.0.2"' in (proto_dir / "pyproject.toml").read_text(encoding="utf-8")
+    assert daemon_mod.APP_VERSION == "1.0.3"
+    assert web_ui_mod.DEFAULT_APP_VERSION == "1.0.3"
+    assert bw.APP_VERSION == "1.0.3"
+    assert bw.APP_VERSION_QUAD == "1.0.3.0"
+    assert bw.APP_VERSION_TUPLE == (1, 0, 3, 0)
+    assert 'version = "1.0.3"' in (proto_dir / "pyproject.toml").read_text(encoding="utf-8")
 
     # Reserved Store Partner Center Identity in AppxManifest.xml
     tree = ET.parse(proto_dir / "packaging" / "msix" / "AppxManifest.xml")
@@ -4627,32 +4629,32 @@ def test_v101_version_consistency_msix_identity_winget_and_release_ci() -> None:
     assert identity is not None
     assert identity.attrib["Name"] == "arAksoy.CircadianDesk"
     assert identity.attrib["Publisher"] == "CN=DD28E863-F2A2-4CA4-B43C-9FF7FDBC45DC"
-    assert identity.attrib["Version"] == "1.0.2.0"
+    assert identity.attrib["Version"] == "1.0.3.0"
     pub_disp = root.find("m:Properties/m:PublisherDisplayName", ns)
     assert pub_disp is not None and pub_disp.text == "Çağrı Aksoy"
 
-    # CI workflow v1.0.2 artifacts & safety checks
+    # CI workflow v1.0.3 artifacts & safety checks
     wf_txt = (repo_root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     for token in (
-        'assert "1.0.2" in r_ver.stdout',
-        "CircadianDesk_1.0.2.0_x64.msix",
-        "CircadianDesk-v1.0.2-win64-portable.zip",
+        'assert "1.0.3" in r_ver.stdout',
+        "CircadianDesk_1.0.3.0_x64.msix",
+        "CircadianDesk-v1.0.3-win64-portable.zip",
         "HAS_SIGNPATH",
         "$smoke | python -",
     ):
-        assert token in wf_txt, f"Missing v1.0.2 CI token in release.yml: {token}"
+        assert token in wf_txt, f"Missing v1.0.3 CI token in release.yml: {token}"
 
     # WinGet 1.10.0 manifests
     winget_dir = proto_dir / "packaging" / "winget"
     ver_yaml = (winget_dir / "CircadianDesk.CircadianDesk.yaml").read_text(encoding="utf-8")
     inst_yaml = (winget_dir / "CircadianDesk.CircadianDesk.installer.yaml").read_text(encoding="utf-8")
     loc_yaml = (winget_dir / "CircadianDesk.CircadianDesk.locale.en-US.yaml").read_text(encoding="utf-8")
-    assert "PackageVersion: 1.0.2" in ver_yaml
-    assert "PackageVersion: 1.0.2" in inst_yaml
-    assert "releases/download/v1.0.2/CircadianDesk-v1.0.2-win64-portable.zip" in inst_yaml
-    assert "ReleaseDate: 2026-12-02" in inst_yaml
-    assert "PackageVersion: 1.0.2" in loc_yaml
-    assert "releases/tag/v1.0.2" in loc_yaml
+    assert "PackageVersion: 1.0.3" in ver_yaml
+    assert "PackageVersion: 1.0.3" in inst_yaml
+    assert "releases/download/v1.0.3/CircadianDesk-v1.0.3-win64-portable.zip" in inst_yaml
+    assert "ReleaseDate: 2026-12-22" in inst_yaml
+    assert "PackageVersion: 1.0.3" in loc_yaml
+    assert "releases/tag/v1.0.3" in loc_yaml
 
 
 def test_v101_persistent_memory_gitignore_and_live_store_links() -> None:
@@ -4867,6 +4869,414 @@ def test_v102_msix_startup_retention_banner_and_tray_reassurance_in_web_ui() -> 
         assert chk.returncode == 0, f"v1.0.2 inline JS syntax error:\n{chk.stderr}"
     finally:
         tmp_js.unlink(missing_ok=True)
+
+
+# =============================================================================
+# v1.0.3 Zero-Telemetry Diagnostics & Policy-Safe Single-Shot Review Strip Suite
+# =============================================================================
+
+
+def test_v103_diagnostics_endpoint_is_sanitized_and_zero_pii(tmp_path: Path) -> None:
+    """
+    v1.0.3: Verify `GET /api/diagnostics` returns ~10-12 clean plain-text lines with exact
+    hardware/display/panel/HDR/DDC metadata and NEVER leaks `hue_key`, `wiz_ip`, `mqtt_password`,
+    `mqtt_user`, `mqtt_host`, MAC addresses, serial numbers, or personal file paths.
+    """
+    secret_hue_key = "SUPER_SECRET_HUE_KEY_987654"
+    secret_wiz_ip = "192.168.42.99"
+    secret_mqtt_pass = "ULTRA_SECRET_MQTT_PASS_XYZ"
+    secret_mqtt_user = "private_user_bob"
+    secret_csv = str(tmp_path / "alice_private_desktop" / "log.csv")
+
+    state = OrchestratorState(
+        mode="open_loop",
+        light_backend="hue",
+        panel_type="qd_oled",
+        auto_panel_type="qd_oled",
+        detected_max_nits=250.0,
+        detected_panel_model="AW3225QF",
+        detected_nits_source="edid_cta861",
+        ddc_diagnostic="DDC/CI hardware control OK",
+        is_packaged_msix=True,
+        os_version_label="Windows 11 (Build 26300)",
+        monitor_count=2,
+        capabilities={
+            "wmi_laptop_available": False,
+            "ddc_external_supported": True,
+            "magnification_available": True,
+            "gdi_gamma_supported": False,
+            "hue_key": secret_hue_key,
+            "wiz_ip": secret_wiz_ip,
+            "mqtt_password": secret_mqtt_pass,
+            "mqtt_user": secret_mqtt_user,
+        },
+        live_conflicts={
+            "night_light_on": False,
+            "color_filter_on": False,
+            "hdr_active": True,
+            "acm_active": False,
+            "competing_apps": [],
+            "warnings": [],
+        },
+        csv_path=secret_csv,
+        active_usage_days=["2026-12-16", "2026-12-17"],
+        successful_transitions=5,
+    )
+
+    with LocalWebUIServer(state, host="127.0.0.1", port=0) as srv:
+        conn = http.client.HTTPConnection("127.0.0.1", srv.actual_port, timeout=5)
+        try:
+            conn.request("GET", "/api/diagnostics")
+            resp = conn.getresponse()
+            body = json.loads(resp.read().decode("utf-8"))
+            assert resp.status == 200
+        finally:
+            conn.close()
+
+    diag_text = body["text"]
+    fields = body["fields"]
+    lines = diag_text.splitlines()
+    assert 10 <= len(lines) <= 13, f"Expected ~10-12 lines, got {len(lines)}: {lines}"
+    assert "Circadian Desk v1.0.3 (MSIX (Microsoft Store))" in diag_text
+    assert "Windows 11 (Build 26300)" in diag_text
+    assert "DDC/CI+Magnification" in diag_text
+    assert "Monitors: 2" in diag_text
+    assert "qd_oled" in diag_text
+    assert "HDR=on" in diag_text
+    assert "Smart Light Mode: hue" in diag_text
+    assert fields["version"] == "1.0.3"
+    assert fields["packaging"] == "msix"
+    assert fields["light_mode"] == "hue"
+
+    blob = json.dumps(body)
+    for forbidden in (
+        secret_hue_key,
+        secret_wiz_ip,
+        secret_mqtt_pass,
+        secret_mqtt_user,
+        "alice_private_desktop",
+        "log.csv",
+    ):
+        assert forbidden not in blob, f"PII/secret leaked in /api/diagnostics: {forbidden}"
+
+
+def test_v103_review_strip_thresholds_csrf_and_single_shot_dismissal() -> None:
+    """
+    v1.0.3 (Policy 10.2.8 / 10.1.2 / Dev Code §3): Verify passive review strip stays hidden
+    until `>=7` active days AND `>=10` successful transitions, enforces loopback CSRF (`403`),
+    rejects unknown actions (`400`), permanently dismisses after any of the 3 actions, and
+    calls the whitelisted `open_store_review()` / `open_feedback_page()` hooks cleanly.
+    """
+    import orchestrator.display.windows_display as wd_mod
+
+    assert wd_mod.MICROSOFT_STORE_REVIEW_URI == "ms-windows-store://review/?ProductId=9NM27LBC38HN"
+    assert wd_mod.DIRECT_FEEDBACK_PAGE_URI == "https://cagriaksoy191-oss.github.io/circadian-desk/feedback.html"
+
+    six_days = [f"2026-12-0{i}" for i in range(1, 7)]
+    seven_days = [f"2026-12-0{i}" for i in range(1, 8)]
+
+    # Below day threshold (6 days, 12 transitions) -> False
+    st_low_days = OrchestratorState(active_usage_days=six_days, successful_transitions=12)
+    assert st_low_days.to_dict()["show_review_strip"] is False
+
+    # Below transition threshold (7 days, 9 transitions) -> False
+    st_low_tr = OrchestratorState(active_usage_days=seven_days, successful_transitions=9)
+    assert st_low_tr.to_dict()["show_review_strip"] is False
+
+    # Exactly at threshold (7 days, 10 transitions) -> True
+    for action_name, expected_hook in (
+        ("store_review", "store"),
+        ("direct_feedback", "feedback"),
+        ("dismiss", None),
+    ):
+        persisted: list[dict[str, Any]] = []
+        calls: list[str] = []
+        st = OrchestratorState(
+            active_usage_days=seven_days,
+            successful_transitions=10,
+            review_prompt_dismissed=False,
+            on_review_action=lambda payload, _p=persisted: _p.append(payload),
+        )
+        assert st.to_dict()["show_review_strip"] is True
+
+        with LocalWebUIServer(
+            st,
+            host="127.0.0.1",
+            port=0,
+            open_store_review_fn=lambda _c=calls: (_c.append("store") or (True, "ms-store-mock")),
+            open_feedback_page_fn=lambda _c=calls: (_c.append("feedback") or (True, "fb-mock")),
+        ) as srv:
+            conn = http.client.HTTPConnection("127.0.0.1", srv.actual_port, timeout=5)
+            try:
+                # CSRF check -> 403
+                conn.request(
+                    "POST",
+                    "/api/review-strip",
+                    body=json.dumps({"action": action_name}).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "Origin": "https://evil.example"},
+                )
+                r_csrf = conn.getresponse()
+                r_csrf.read()
+                assert r_csrf.status == 403
+
+                # Invalid action -> 400
+                conn.request(
+                    "POST",
+                    "/api/review-strip",
+                    body=json.dumps({"action": "bogus"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                )
+                r_bad = conn.getresponse()
+                r_bad.read()
+                assert r_bad.status == 400
+
+                # Valid action -> 200 & permanently dismissed
+                conn.request(
+                    "POST",
+                    "/api/review-strip",
+                    body=json.dumps({"action": action_name}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                )
+                r_ok = conn.getresponse()
+                data = json.loads(r_ok.read().decode("utf-8"))
+                assert r_ok.status == 200
+                assert data["dismissed"] is True
+                assert data["show_review_strip"] is False
+                assert data["action"] == action_name
+            finally:
+                conn.close()
+
+        assert len(persisted) == 1 and persisted[0]["action"] == action_name
+        assert st.to_dict()["review_prompt_dismissed"] is True
+        assert st.to_dict()["show_review_strip"] is False
+        # Stale snapshot attempting False must never re-arm dismissed review strip
+        st.update_snapshot(review_prompt_dismissed=False, successful_transitions=99)
+        assert st.to_dict()["show_review_strip"] is False
+        assert calls == ([expected_hook] if expected_hook else [])
+
+
+def test_v103_config_usage_counters_backward_compat_and_cap(tmp_path: Path) -> None:
+    """
+    v1.0.3: Verify `UserConfig` safely loads legacy configs missing `active_usage_days` /
+    `successful_transitions` / `review_prompt_dismissed`, deduplicates & caps usage days at 30,
+    and clamps invalid negative/non-int values cleanly.
+    """
+    from orchestrator.config import load_config, save_config, UserConfig
+
+    legacy_path = tmp_path / "legacy.json"
+    legacy_path.write_text(json.dumps({"wake_hour": 8.0, "sleep_hour": 23.5}), encoding="utf-8")
+    loaded_legacy = load_config(legacy_path)
+    assert loaded_legacy.active_usage_days == []
+    assert loaded_legacy.successful_transitions == 0
+    assert loaded_legacy.review_prompt_dismissed is False
+
+    # 35 days + dupes + malformed entry -> unique sorted last 30 valid YYYY-MM-DD dates
+    raw_days = [f"2026-11-{d:02d}" for d in range(1, 31)] + [
+        f"2026-12-{d:02d}" for d in range(1, 6)
+    ] + ["2026-12-05", "not-a-date", 123]
+    dirty_path = tmp_path / "dirty.json"
+    dirty_path.write_text(
+        json.dumps(
+            {
+                "active_usage_days": raw_days,
+                "successful_transitions": -7,
+                "review_prompt_dismissed": "true",
+            }
+        ),
+        encoding="utf-8",
+    )
+    loaded_dirty = load_config(dirty_path)
+    assert len(loaded_dirty.active_usage_days) == 30
+    assert loaded_dirty.active_usage_days[-1] == "2026-12-05"
+    assert loaded_dirty.active_usage_days[0] == "2026-11-06"
+    assert loaded_dirty.successful_transitions == 0
+    assert loaded_dirty.review_prompt_dismissed is True
+
+    roundtrip_path = tmp_path / "rt.json"
+    save_config(
+        UserConfig(
+            active_usage_days=["2026-12-20", "2026-12-21"],
+            successful_transitions=14,
+            review_prompt_dismissed=True,
+        ),
+        roundtrip_path,
+    )
+    rt = load_config(roundtrip_path)
+    assert rt.active_usage_days == ["2026-12-20", "2026-12-21"]
+    assert rt.successful_transitions == 14
+    assert rt.review_prompt_dismissed is True
+
+
+def test_v103_web_ui_zero_urls_zero_native_pickers_and_review_strip_js() -> None:
+    """
+    v1.0.3 Hard Invariants: Verify the ENTIRE `prototype/orchestrator/web_ui.py` source file
+    contains ZERO `http://` and ZERO `https://` literals, `_DASHBOARD_HTML` contains ZERO
+    `<input type="time">` / `<select>` elements, exposes `Copy Diagnostic Info` + equal-weight
+    single-shot `#reviewStrip`, and extracted inline JS passes `node --check` EXIT 0.
+    """
+    import re
+    import subprocess
+    import tempfile
+    from orchestrator.web_ui import _DASHBOARD_HTML
+
+    web_ui_path = Path(__file__).resolve().parents[1] / "orchestrator" / "web_ui.py"
+    src = web_ui_path.read_text(encoding="utf-8")
+
+    # Entire web_ui.py file must have strictly 0 literal http:// / https:// strings
+    assert "http://" not in src, "Found forbidden http:// literal in web_ui.py!"
+    assert "https://" not in src, "Found forbidden https:// literal in web_ui.py!"
+
+    assert 'type="time"' not in _DASHBOARD_HTML
+    assert "<select" not in _DASHBOARD_HTML.lower() and 'createElement("select")' not in _DASHBOARD_HTML
+
+    for tok in (
+        'id="copyDiagBtn"',
+        "Copy Diagnostic Info",
+        "Copied \\u2014 ready to paste",
+        "/api/diagnostics",
+        'id="reviewStrip"',
+        'id="reviewStoreBtn"',
+        'id="reviewFeedbackBtn"',
+        'id="reviewDismissBtn"',
+        "/api/review-strip",
+        "Rate on Microsoft Store",
+        "Direct Feedback",
+        "Not a Store review",
+        "Don&rsquo;t show again",
+    ):
+        assert tok in _DASHBOARD_HTML, f"Missing v1.0.3 UI token: {tok}"
+
+    scripts = re.findall(r"<script[^>]*>(.*?)</script>", _DASHBOARD_HTML, re.S | re.I)
+    assert len(scripts) >= 1
+    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+        tf.write("\n".join(scripts))
+        tmp_js = Path(tf.name)
+    try:
+        chk = subprocess.run(["node", "--check", str(tmp_js)], capture_output=True, text=True, timeout=15)
+        assert chk.returncode == 0, f"v1.0.3 inline JS syntax error:\n{chk.stderr}"
+    finally:
+        tmp_js.unlink(missing_ok=True)
+
+
+def test_v103_daemon_usage_counter_stops_disk_writes_after_threshold_or_dismissal(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    v1.0.3 SSD-wear & concurrency guard: Verify `daemon.main` stops background `save_config()`
+    writes once `review_prompt_dismissed=True` OR once both thresholds (`>=7` days and `>=10`
+    transitions) are already reached, while still recording the transition that crosses the
+    threshold without touching real display hardware or host config files.
+    """
+    import orchestrator.daemon as daemon_mod
+
+    save_calls: list[Path] = []
+    real_save_config = daemon_mod.save_config
+
+    def _spy_save_config(cfg: UserConfig, path: str | Path | None = None) -> Path:
+        out = real_save_config(cfg, path)
+        save_calls.append(out)
+        return out
+
+    monkeypatch.setattr(daemon_mod, "save_config", _spy_save_config)
+
+    monkeypatch.setattr(daemon_mod, "acquire_single_instance_mutex", lambda *_a, **_kw: (None, False))
+    monkeypatch.setattr(daemon_mod, "release_single_instance_mutex", lambda *_a, **_kw: None)
+    monkeypatch.setattr(
+        daemon_mod,
+        "detect_display_luminance_profile",
+        lambda **_kw: {
+            "max_nits": 300.0,
+            "min_nits": 1.0,
+            "model_name": "MOCK-PANEL",
+            "source": "estimated_sdr",
+            "is_auto_detected": False,
+        },
+    )
+    monkeypatch.setattr(
+        daemon_mod,
+        "detect_live_display_conflicts",
+        lambda **_kw: {
+            "night_light_on": False,
+            "hdr_active": False,
+            "acm_active": False,
+            "competing_apps": [],
+            "warnings": [],
+        },
+    )
+
+    def _run_short_continuous(cfg: UserConfig, name: str) -> UserConfig:
+        cfg_path = tmp_path / f"{name}.json"
+        real_save_config(cfg, cfg_path)
+        save_calls.clear()
+
+        wait_n = {"n": 0}
+
+        def _fast_wait(_wait_s: float, _stop_ev: Any, _wake_ev: Any) -> bool:
+            wait_n["n"] += 1
+            return wait_n["n"] >= 3
+
+        monkeypatch.setattr(daemon_mod, "_wait_for_next_tick", _fast_wait)
+        rc = daemon_mod.main(
+            [
+                "--config",
+                str(cfg_path),
+                "--open-loop",
+                "--light",
+                "mock",
+                "--no-monitor",
+                "--background",
+                "--interval",
+                "0",
+                "--ticks",
+                "0",
+                "--no-web-ui",
+                "--no-tray",
+                "--no-auto-pause",
+            ],
+            enforce_onboarding_gate=False,
+        )
+        assert rc == 0
+        return load_config(cfg_path)
+
+    # Case 1: Already dismissed -> ZERO background disk writes
+    _run_short_continuous(
+        UserConfig(
+            onboarding_completed=True,
+            active_usage_days=["2026-12-01", "2026-12-02"],
+            successful_transitions=3,
+            review_prompt_dismissed=True,
+        ),
+        "already_dismissed",
+    )
+    assert len(save_calls) == 0, f"Expected 0 disk writes when dismissed, got {len(save_calls)}"
+
+    # Case 2: Already at threshold (7 days & 10 transitions) -> ZERO background disk writes
+    _run_short_continuous(
+        UserConfig(
+            onboarding_completed=True,
+            active_usage_days=[f"2026-12-0{i}" for i in range(1, 8)],
+            successful_transitions=10,
+            review_prompt_dismissed=False,
+        ),
+        "already_satisfied",
+    )
+    assert len(save_calls) == 0, f"Expected 0 disk writes once threshold met, got {len(save_calls)}"
+
+    # Case 3: Just below threshold (6 days, 9 transitions) -> writes ONCE to cross (7 days, 10) then stops
+    final_cfg = _run_short_continuous(
+        UserConfig(
+            onboarding_completed=True,
+            active_usage_days=[f"2026-11-0{i}" for i in range(1, 7)],
+            successful_transitions=9,
+            review_prompt_dismissed=False,
+        ),
+        "crosses_threshold",
+    )
+    assert len(save_calls) == 1, f"Expected exactly 1 disk write when crossing threshold, got {len(save_calls)}"
+    assert len(final_cfg.active_usage_days) == 7
+    assert final_cfg.successful_transitions == 10
+
 
 
 

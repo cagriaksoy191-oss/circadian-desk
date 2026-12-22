@@ -3,6 +3,19 @@
 All notable user-facing changes to **Circadian Desk** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3] — 2026-12-22
+
+### Added
+- **1-Click Local `Copy Diagnostic Info` (`GET /api/diagnostics`):** Added a calm Braun button in Settings that copies a concise ~10–12 line sanitized diagnostic summary (app version, `MSIX` / `Portable` packaging, Windows build, display backend & monitor count, panel profile, peak nits & EDID source, DDC/CI & gamma status, HDR/ACM state, Auto-Pause state, wake/sleep schedule, and smart-light mode name only — zero IPs, MACs, serial numbers, usernames, Hue keys, or MQTT passwords) with a 2.5-second confirmation indicator.
+- **Policy-Safe Single-Shot Passive Store Review Strip (`POST /api/review-strip`):** Fully compliant with Microsoft Store Policies `10.2.8` / `10.1.2` and Developer Code of Conduct §3. Surfaces only inside Settings after `>= 7` unique local active usage days (capped at 30 dates, zero telemetry) and `>= 10` successful circadian transitions — with zero popups, modals, toasts, or review gating, and three equal-weight neutral actions (*Rate on Microsoft Store*, *Direct Feedback (Not a Store Review)*, and *Don't show again*).
+- **Feedback Page Quick-Fix FAQ & GDPR Transparency (`landing/feedback.html`):** Added a zero-JS native `<details>`/`<summary>` 30-second FAQ (DDC/CI OSD & dock/KVM check, HDR/Games auto-pause, Microsoft Store startup toggle), a `Copy Diagnostic Info` tip, and a clear 2-line GDPR Art. 13 transparency notice.
+
+### Changed
+- Moved external review/feedback launchers into whitelisted `windows_display.py` helpers (`open_store_review()`, `open_feedback_page()`), keeping `prototype/orchestrator/web_ui.py` at strictly `0` `http://` / `https://` URLs.
+- Bumped package, PyInstaller PE version, WinGet manifests, CI workflow, and MSIX manifest version from `1.0.2` (`1.0.2.0`) to `1.0.3` (`1.0.3.0`).
+
+---
+
 ## [1.0.2] — 2026-12-02
 
 ### Added

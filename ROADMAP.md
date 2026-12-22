@@ -4,7 +4,7 @@ Circadian Desk follows a **software-first, user-signal-gated** engineering roadm
 
 ---
 
-## Shipped — `v1.0.2` (Current Release)
+## Shipped — `v1.0.3` (Current Release)
 
 - **Photobiology & Display Metrology**
   - Smooth, continuous **MIRED-space** (`10^6 / K`) circadian curve with von Kries transition rate limiting and an 8-second gentle first-evening activation glide.
@@ -18,7 +18,7 @@ Circadian Desk follows a **software-first, user-signal-gated** engineering roadm
   - Hardware **DDC/CI (`VCP 0x10`) EEPROM wear guard** (`>= 450 ms` debounce, `>= 2%` deadband, transient retry) and clear diagnostic hints.
   - Zero-admin `asInvoker` execution, single-instance Win32 mutex, `--background` & `--version` CLI support, `%LOCALAPPDATA%\CircadianDesk\` clean storage, and MSIX Store manifest compliance with live Startup Apps status sync.
 - **UX & Local Integrations**
-  - Mandatory untouched first-run setup gate (`AWAITING_SETUP`), zero-scroll 1320px Braun Bento local cockpit (`127.0.0.1:8765`), single-click zero-chevron time popover, physically calibrated Planckian `2200K–6500K` CCT track, **Interactive 24-Hour SVG Curve Scrubber**, calm dismissible & auto-vanishing MSIX Startup Apps banner, 1-click Windows Settings shortcuts (`Night Light`, `Color Filters`, `Startup Apps`), live System Tray hover tooltip, global hotkeys (`Ctrl+Alt+P`, `Ctrl+Alt+M`), and offline 7-day SVG compliance report.
+  - Mandatory untouched first-run setup gate (`AWAITING_SETUP`), zero-scroll 1320px Braun Bento local cockpit (`127.0.0.1:8765`), single-click zero-chevron time popover, physically calibrated Planckian `2200K–6500K` CCT track, **Interactive 24-Hour SVG Curve Scrubber**, calm dismissible & auto-vanishing MSIX Startup Apps banner, 1-click sanitized **`Copy Diagnostic Info`** (`GET /api/diagnostics`), Policy `10.2.8`/`10.1.2`-compliant single-shot passive Store review strip (`POST /api/review-strip`, `>= 7` active days & `>= 10` transitions, zero popups/gating), 1-click Windows Settings shortcuts (`Night Light`, `Color Filters`, `Startup Apps`), live System Tray hover tooltip, global hotkeys (`Ctrl+Alt+P`, `Ctrl+Alt+M`), and offline 7-day SVG compliance report.
   - Optional local LAN smart-light sync: **Philips Hue (CLIP v2)**, **WiZ (UDP 38899)**, and **Home Assistant (MQTT auto-discovery)**.
 
 ---

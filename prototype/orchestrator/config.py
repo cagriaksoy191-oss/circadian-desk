@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import sys
 import tempfile
 from dataclasses import asdict, dataclass, field
@@ -80,6 +81,39 @@ class UserConfig:
     weekly_schedule: dict[str, dict[str, float]] = field(default_factory=dict)
     auto_pause_browser_fullscreen: bool = False
     start_with_windows: bool = False
+    active_usage_days: list[str] = field(default_factory=list)
+    successful_transitions: int = 0
+    review_prompt_dismissed: bool = False
+
+
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+MAX_ACTIVE_USAGE_DAYS = 30
+
+
+def _coerce_usage_days(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    seen: set[str] = set()
+    cleaned: list[str] = []
+    for item in value:
+        if not isinstance(item, str):
+            continue
+        day = item.strip()
+        if _ISO_DATE_RE.match(day) and day not in seen:
+            seen.add(day)
+            cleaned.append(day)
+    cleaned.sort()
+    return cleaned[-MAX_ACTIVE_USAGE_DAYS:]
+
+
+def _coerce_nonneg_int(value: Any, fallback: int = 0) -> int:
+    if isinstance(value, bool):
+        return fallback
+    try:
+        num = int(value)
+    except (TypeError, ValueError):
+        return fallback
+    return max(0, num)
 
 
 def _coerce_weekly_schedule(value: Any) -> dict[str, dict[str, float]]:
@@ -302,6 +336,13 @@ def load_config(path: str | Path | None = None) -> UserConfig:
         ),
         start_with_windows=_coerce_bool(
             data.get("start_with_windows"), defaults.start_with_windows
+        ),
+        active_usage_days=_coerce_usage_days(data.get("active_usage_days")),
+        successful_transitions=_coerce_nonneg_int(
+            data.get("successful_transitions"), defaults.successful_transitions
+        ),
+        review_prompt_dismissed=_coerce_bool(
+            data.get("review_prompt_dismissed"), defaults.review_prompt_dismissed
         ),
     )
 

@@ -6,7 +6,7 @@
 
 *Zero cloud · Zero telemetry · Zero admin privileges · Pure Python standard library*
 
-[![Version](https://img.shields.io/badge/release-v1.0.2-1c1917?style=flat-square)](https://github.com/cagriaksoy191-oss/circadian-desk/releases)
+[![Version](https://img.shields.io/badge/release-v1.0.3-1c1917?style=flat-square)](https://github.com/cagriaksoy191-oss/circadian-desk/releases)
 [![Microsoft Store](https://img.shields.io/badge/Microsoft%20Store-9NM27LBC38HN-0078D4?style=flat-square)](https://apps.microsoft.com/detail/9NM27LBC38HN)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0f766e?style=flat-square)](#quick-start)
 [![License](https://img.shields.io/badge/license-MIT-d97706?style=flat-square)](LICENSE)
@@ -53,11 +53,11 @@ Unlike legacy blue-light filters, it requires **no Registry edits, no reboot, no
 *(MSIX build & Partner Center certification guide: [`prototype/packaging/msix/README_MSIX.md`](prototype/packaging/msix/README_MSIX.md).)*
 
 ### Option 2 — Portable Windows App (Zero Python Required · GitHub Releases)
-1. Download **`CircadianDesk-v1.0.2-win64-portable.zip`** from [GitHub Releases](https://github.com/cagriaksoy191-oss/circadian-desk/releases/latest).
+1. Download **`CircadianDesk-v1.0.3-win64-portable.zip`** from [GitHub Releases](https://github.com/cagriaksoy191-oss/circadian-desk/releases/latest).
 2. *(Optional, recommended)* Verify integrity against `SHA256SUMS.txt` or GitHub SLSA build provenance:
    ```powershell
-   Get-FileHash .\CircadianDesk-v1.0.2-win64-portable.zip -Algorithm SHA256
-   gh attestation verify .\CircadianDesk-v1.0.2-win64-portable.zip -R cagriaksoy191-oss/circadian-desk
+   Get-FileHash .\CircadianDesk-v1.0.3-win64-portable.zip -Algorithm SHA256
+   gh attestation verify .\CircadianDesk-v1.0.3-win64-portable.zip -R cagriaksoy191-oss/circadian-desk
    ```
 3. Extract the **`CircadianDesk\`** folder anywhere on your PC (keep `_internal\` alongside `CircadianDesk.exe`).
 4. Double-click **`CircadianDesk.exe`**:
@@ -171,7 +171,7 @@ circadian-desk/
 │   ├── packaging/msix/             # Microsoft Store AppxManifest.xml & certification guide
 │   ├── scripts/capture_screenshots.py # Automated zero-hardware 2x HiDPI screenshot refresh tool
 │   ├── firmware/                   # Optional Raspberry Pi Pico 2 (RP2350A) multi-spectral sensor firmware
-│   ├── tests/test_pipeline.py      # 78 deterministic offline unit & integration tests
+│   ├── tests/test_pipeline.py      # Deterministic offline unit & integration tests
 │   └── build_windows.py            # --onedir --noupx Portable ZIP + 23-PNG MSIX staging builder
 ├── PRIVACY.md                      # Zero-telemetry Privacy Policy (Store Policy 10.5.1 & 10.2.7)
 ├── CODE_SIGNING_POLICY.md          # Reproducible CI & SignPath Foundation OSS signing policy
@@ -183,7 +183,7 @@ circadian-desk/
 ```powershell
 cd prototype
 
-# Run full offline regression suite (78 deterministic tests, zero hardware required):
+# Run full offline regression suite (deterministic tests, zero hardware required):
 .\.venv\Scripts\pytest.exe -q
 
 # Build local --onedir --noupx Portable ZIP + 23 transparent MSIX PNG assets:
@@ -199,8 +199,9 @@ cd prototype
 
 Circadian Desk is built solo and shaped directly by real desk setups — every bug report, weird EDID/DDC quirk, and `v1.1` vote goes straight to the maintainer:
 
-- **No GitHub account? (10-second form):** [Send Feedback or Report a Monitor Issue](https://cagriaksoy191-oss.github.io/circadian-desk/feedback.html) *(optional email only if you want a reply when fixed)*
-- **Prefer public threads?** Join [GitHub Discussions](https://github.com/cagriaksoy191-oss/circadian-desk/discussions) for setup Q&A and `v1.1` ideas, or file a [Bug Report / Feature Request](https://github.com/cagriaksoy191-oss/circadian-desk/issues/new/choose) *(include your monitor model, Windows build, and HDR/dock setup so fixes land fast)*.
+- **No GitHub account? (10-second form):** [Send Feedback or Report a Monitor Issue](https://cagriaksoy191-oss.github.io/circadian-desk/feedback.html) *(includes 30-second Quick-Fix FAQ; optional email only if you want a reply when fixed)*
+- **Fastest bug reports (`v1.0.3+`):** Click **Copy Diagnostic Info** inside Settings (zero personal data, IPs, or smart-light keys) and paste it directly into the form or issue.
+- **Prefer public threads?** Join [GitHub Discussions](https://github.com/cagriaksoy191-oss/circadian-desk/discussions) for setup Q&A and `v1.1` ideas, or file a [Bug Report / Feature Request](https://github.com/cagriaksoy191-oss/circadian-desk/issues/new/choose).
 
 ---
 

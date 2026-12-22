@@ -13,6 +13,6 @@ ReleaseDate: 2026-12-22
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/cagriaksoy191-oss/circadian-desk/releases/download/v1.0.3/CircadianDesk-v1.0.3-win64-portable.zip
-    InstallerSha256: A6029EFAACE01C60D165A2E528B2CDB7DDF8C241C1F64B16926006E05F204175
+    InstallerSha256: F3FF30F414FEE7D45BA5B889C6524D27C6083F32C3C2E4458AE1DCAD4DDF6EAD
 ManifestType: installer
 ManifestVersion: 1.10.0

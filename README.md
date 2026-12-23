@@ -134,7 +134,7 @@ Every system call and socket binding is documented below and verifiable directly
 
 > **Measured Idle Footprint (Windows 11 x64 MSIX, 17-Hour Continuous Run):** `~79 MB` private commit / `~93 MB` working set (bundled CPython 3.11 stdlib runtime + local HTTP cockpit + Win32 tray), **`~0.1%` average CPU** (`0.0–0.2%` idle), and **`0` outbound internet sockets**.
 
-Full policies: [`PRIVACY.md`](PRIVACY.md) &middot; [`CODE_SIGNING_POLICY.md`](CODE_SIGNING_POLICY.md)
+Full policies: [`PRIVACY.md`](PRIVACY.md) &middot; [`CODE_SIGNING_POLICY.md`](CODE_SIGNING_POLICY.md) &middot; [`SECURITY.md`](SECURITY.md)
 
 ---
 
@@ -164,17 +164,19 @@ python -m orchestrator.daemon --report demo.csv
 circadian-desk/
 ├── .github/workflows/release.yml   # Reproducible PSF CPython CI: pytest, --onedir ZIP, MSIX, SLSA attestation
 ├── docs/screenshots/               # Studio HiDPI screenshots (regenerated via capture_screenshots.py)
+├── hardware/                       # OLGA-8 (V1A-Dev) open hardware docs, block diagram & CERN-OHL-S-2.0
 ├── landing/                        # Project landing page & interactive 12-band CIE S 026 m-EDI simulator
 ├── prototype/
 │   ├── orchestrator/               # Daemon, Windows display/HDR/S0ix/DDC driver, Win32 tray, local web UI, Hue/WiZ/MQTT
 │   ├── spectral/                   # Photobiology engine (MIRED, Y_lut, panel m-DER, EDID Ω_proj corneal m-EDI)
 │   ├── packaging/msix/             # Microsoft Store AppxManifest.xml & certification guide
 │   ├── scripts/capture_screenshots.py # Automated zero-hardware 2x HiDPI screenshot refresh tool
-│   ├── firmware/                   # Optional Raspberry Pi Pico 2 (RP2350A) multi-spectral sensor firmware
+│   ├── firmware/                   # Optional Raspberry Pi Pico 2 (RP2350A) multi-spectral sensor firmware ([hardware/](hardware/))
 │   ├── tests/test_pipeline.py      # Deterministic offline unit & integration tests
 │   └── build_windows.py            # --onedir --noupx Portable ZIP + 23-PNG MSIX staging builder
 ├── PRIVACY.md                      # Zero-telemetry Privacy Policy (Store Policy 10.5.1 & 10.2.7)
 ├── CODE_SIGNING_POLICY.md          # Reproducible CI & SignPath Foundation OSS signing policy
+├── SECURITY.md                     # Vulnerability reporting & canonical binary verification
 ├── ROADMAP.md                      # Public v1.1 & optional V1A hardware roadmap
 └── LICENSE                         # MIT License
 ```
@@ -202,6 +204,12 @@ Circadian Desk is built solo and shaped directly by real desk setups — every b
 - **No GitHub account? (10-second form):** [Send Feedback or Report a Monitor Issue](https://cagriaksoy191-oss.github.io/circadian-desk/feedback.html) *(includes 30-second Quick-Fix FAQ; optional email only if you want a reply when fixed)*
 - **Fastest bug reports (`v1.0.3+`):** Click **Copy Diagnostic Info** inside Settings (zero personal data, IPs, or smart-light keys) and paste it directly into the form or issue.
 - **Prefer public threads?** Join [GitHub Discussions](https://github.com/cagriaksoy191-oss/circadian-desk/discussions) for setup Q&A and `v1.1` ideas, or file a [Bug Report / Feature Request](https://github.com/cagriaksoy191-oss/circadian-desk/issues/new/choose).
+
+---
+
+## Deterministic Photobiology Runtime (Zero AI/ML/Cloud at Runtime)
+
+Circadian Desk executes **strictly deterministic physics and photobiology** (**CIE S 026:2018**, MIRED curve, `Y_lut` compensation, EDID geometry, DDC/CI) with **zero AI/ML/LLM models** and **zero outbound internet calls** at runtime. The optional **`OLGA-8 (V1A-Dev)`** open hardware reference design lives in [`hardware/`](hardware/) (`CERN-OHL-S-2.0`; firmware & desktop app `MIT`).
 
 ---
 

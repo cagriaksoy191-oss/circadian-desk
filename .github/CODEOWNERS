@@ -1,0 +1,9 @@
+# Enforce maintainer review on supply-chain, release, payment/support,
+# hardware, security, and privileged Windows display control paths.
+/.github/FUNDING.yml @cagriaksoy191-oss
+/.github/workflows/release.yml @cagriaksoy191-oss
+/landing/feedback.html @cagriaksoy191-oss
+/landing/support.html @cagriaksoy191-oss
+/prototype/orchestrator/display/windows_display.py @cagriaksoy191-oss
+/SECURITY.md @cagriaksoy191-oss
+/hardware/ @cagriaksoy191-oss

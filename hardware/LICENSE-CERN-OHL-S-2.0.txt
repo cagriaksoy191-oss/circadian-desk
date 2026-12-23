@@ -1,0 +1,29 @@
+SPDX-License-Identifier: CERN-OHL-S-2.0
+
+CERN Open Hardware Licence Version 2 - Strongly Reciprocal
+=========================================================
+
+Hardware documentation, electrical block diagrams, future KiCad schematics,
+PCB layouts, Gerbers, BOMs, and mechanical CAD files under `hardware/` are
+licensed under the CERN Open Hardware Licence Version 2 - Strongly Reciprocal
+(`CERN-OHL-S-2.0`).
+
+Official canonical license text:
+  https://ohwr.org/cern_ohl_s_v2.txt
+
+License overview & SPDX reference:
+  https://spdx.org/licenses/CERN-OHL-S-2.0.html
+
+Note on mixed repository licensing:
+- Files inside `hardware/` (open hardware sources & documentation) are offered
+  under `CERN-OHL-S-2.0`.
+- Firmware and desktop software source code (e.g. `prototype/firmware/`,
+  `prototype/orchestrator/`, `prototype/spectral/`) are offered under the MIT
+  License (see `../LICENSE`).
+
+Because `CERN-OHL-S-2.0` is a strongly reciprocal open hardware license, please
+consult the official canonical text at the URL above for exact rights,
+obligations, attribution, source availability, and modification terms before
+redistributing or manufacturing derivative hardware designs.
+
+Copyright (c) 2026 Çağrı Aksoy
